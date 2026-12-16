@@ -5,6 +5,7 @@ import { get, send } from '../api.ts';
 import { toast } from '../toast.tsx';
 import { Empty, ErrorBox, Loading, Modal, date, useAction, useLoad } from '../ui.tsx';
 import { ParentShell } from './Parent.tsx';
+import { Select } from '../Select.tsx';
 
 type ProgramView = Program & { recipients?: { name: string; className: string; school: string }[] };
 const STATUS: Record<Program['status'], { label: string; cls: string }> = {
@@ -58,13 +59,13 @@ export function ProgramForm({ session, fixedSchoolId, onClose, onDone }: { sessi
     <div className="form cols">
       <label className="wide">Program adı<input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="ör. Kış dayanışması" /></label>
       <label className="wide">Öğrencilere/velilere mesaj <span className="hint">(isteğe bağlı, velilere iletilir)</span><input value={f.message} onChange={e => setF({ ...f, message: e.target.value })} placeholder="ör. Afiyet olsun!" maxLength={300} /></label>
-      {fixedSchoolId === undefined && <label className="wide">Okul<select value={f.schoolId} onChange={e => setF({ ...f, schoolId: e.target.value })}>
-        <option value="">Tüm okullar</option>{(schools.data || []).map(s => <option key={s.id} value={s.id}>{s.name} · {s.city}</option>)}</select></label>}
+      {fixedSchoolId === undefined && <label className="wide">Okul<Select value={f.schoolId} onChange={v => setF({ ...f, schoolId: v })}
+        options={[{ value: '', label: 'Tüm okullar', hint: 'Kriterlere uyan her okuldan öğrenci' }, ...(schools.data || []).map(s => ({ value: s.id, label: s.name, hint: s.city }))]} /></label>}
     </div>
     <fieldset><legend>Kimlere? <span className="hint">Kriterler birlikte uygulanır (hepsine uyanlar)</span></legend>
       <div className="row" style={{ marginBottom: 10 }}>{presets.map(p => <button key={p.label} type="button" className="chip" onClick={p.apply}>{p.label}</button>)}</div>
       <div className="form cols">
-        <label>Cinsiyet<select value={c.gender} onChange={e => setC({ ...c, gender: e.target.value as Gender | '' })}><option value="">Fark etmez</option><option value="kiz">Yalnızca kız öğrenciler</option><option value="erkek">Yalnızca erkek öğrenciler</option></select></label>
+        <label>Cinsiyet<Select<Gender | ''> value={c.gender} onChange={v => setC({ ...c, gender: v })} options={[{ value: '', label: 'Fark etmez' }, { value: 'kiz', label: 'Yalnızca kız öğrenciler' }, { value: 'erkek', label: 'Yalnızca erkek öğrenciler' }]} /></label>
         <label className="check"><input type="checkbox" checked={c.disability} onChange={e => setC({ ...c, disability: e.target.checked })} /><span><b>Yalnızca engelli öğrenciler</b></span></label>
         <label>En küçük yaş<input value={c.ageMin} onChange={e => setC({ ...c, ageMin: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="—" /></label>
         <label>En büyük yaş<input value={c.ageMax} onChange={e => setC({ ...c, ageMax: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="—" /></label>

@@ -7,6 +7,7 @@ import { get, send } from '../../api.ts';
 import { toast } from '../../toast.tsx';
 import { AllergyChips, Avatar, Drawer, Empty, ErrorBox, GENDER_LABEL, Loading, Modal, date, dateTime, useAction, useLoad } from '../../ui.tsx';
 import type { Ctx } from '../Panel.tsx';
+import { Select } from '../../Select.tsx';
 
 interface Profile {
   student: Student; lastTopup: string | null; supportTotal: number;
@@ -96,7 +97,7 @@ function ProfileDrawer({ id, onClose, onChanged }: { id: string; onClose: () => 
       {!edit ? <button className="btn ghost sm" style={{ justifySelf: 'start' }} onClick={() => setEdit({ className: s.className, gender: s.gender, birthDate: s.birthDate || '', disability: s.disability })}>Okul kaydını düzenle</button>
         : <div className="card soft"><div className="form cols">
           <label>Sınıf<input value={edit.className} onChange={e => setEdit({ ...edit, className: e.target.value })} /></label>
-          <label>Cinsiyet<select value={edit.gender || ''} onChange={e => setEdit({ ...edit, gender: (e.target.value || null) as Gender | null })}><option value="">Belirtilmemiş</option><option value="kiz">Kız</option><option value="erkek">Erkek</option></select></label>
+          <label>Cinsiyet<Select<Gender | ''> value={edit.gender || ''} onChange={v => setEdit({ ...edit, gender: v || null })} options={[{ value: '', label: 'Belirtilmemiş' }, { value: 'kiz', label: 'Kız' }, { value: 'erkek', label: 'Erkek' }]} /></label>
           <label>Doğum tarihi<input type="date" value={edit.birthDate} onChange={e => setEdit({ ...edit, birthDate: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={edit.disability} onChange={e => setEdit({ ...edit, disability: e.target.checked })} /><span><b>Engelli öğrenci</b><span className="hint" style={{ display: 'block' }}>Destek programı kriteri için. Bağışçıya kimlik gösterilmez.</span></span></label>
         </div>
@@ -130,7 +131,7 @@ function AddStudent({ ctx, onClose, onDone }: { ctx: Ctx; onClose: () => void; o
       <label>Soyad<input value={f.lastName} onChange={e => setF({ ...f, lastName: e.target.value })} /></label>
       <label>Okul numarası<input value={f.number} onChange={e => setF({ ...f, number: e.target.value.replace(/\D/g, '') })} inputMode="numeric" /></label>
       <label>Sınıf<input value={f.className} onChange={e => setF({ ...f, className: e.target.value })} placeholder="ör. 6-B" /></label>
-      <label>Cinsiyet<select value={f.gender} onChange={e => setF({ ...f, gender: e.target.value as Gender | '' })}><option value="">Belirtilmemiş</option><option value="kiz">Kız</option><option value="erkek">Erkek</option></select></label>
+      <label>Cinsiyet<Select<Gender | ''> value={f.gender} onChange={v => setF({ ...f, gender: v })} options={[{ value: '', label: 'Belirtilmemiş' }, { value: 'kiz', label: 'Kız' }, { value: 'erkek', label: 'Erkek' }]} /></label>
       <label>Doğum tarihi<input type="date" value={f.birthDate} onChange={e => setF({ ...f, birthDate: e.target.value })} /></label>
       <label className="wide">Veli e-postası (okul kaydındaki)<input type="email" value={f.guardianEmail} onChange={e => setF({ ...f, guardianEmail: e.target.value })} placeholder="veli@ornek.com" />
         <span className="hint">Veli bu e-postayla kayıt olup çocuğunu eklerse onay beklemeden bağlanır. Boş bırakılırsa veli isteği size onaya düşer.</span></label>

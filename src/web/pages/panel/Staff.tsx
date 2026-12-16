@@ -5,6 +5,7 @@ import { get, send } from '../../api.ts';
 import { toast } from '../../toast.tsx';
 import { Empty, ErrorBox, Loading, Modal, useAction, useLoad } from '../../ui.tsx';
 import type { Ctx } from '../Panel.tsx';
+import { Select } from '../../Select.tsx';
 
 export function Staff({ ctx }: { ctx: Ctx }) {
   const list = useLoad(() => get<StaffUser[]>(`/staff?${ctx.q}`), [ctx.schoolId]);
@@ -34,7 +35,9 @@ function AddStaff({ ctx, onClose, onDone }: { ctx: Ctx; onClose: () => void; onD
       <label>Ad soyad<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
       <label>Kullanıcı adı<input value={f.username} onChange={e => setF({ ...f, username: e.target.value })} autoComplete="off" /></label>
       <label>Geçici şifre<input type="password" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} autoComplete="new-password" /><span className="hint">En az 8 karakter.</span></label>
-      <label>Rol<select value={f.role} onChange={e => setF({ ...f, role: e.target.value as 'kantinci' | 'okul' })}><option value="kantinci">Kantinci</option><option value="okul">Okul yönetimi</option></select></label>
+      <label>Rol<Select<'kantinci' | 'okul'> value={f.role} onChange={v => setF({ ...f, role: v })} options={[
+        { value: 'kantinci', label: 'Kantinci', hint: 'Kasa, ürünler, stok ve satışlar' },
+        { value: 'okul', label: 'Okul yönetimi', hint: 'Öğrenciler, destek, personel ve işlem kaydı · ciro görmez' }]} /></label>
     </div>
     <ErrorBox error={act.error} />
     <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn ghost" onClick={onClose}>Vazgeç</button>

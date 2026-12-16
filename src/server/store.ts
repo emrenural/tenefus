@@ -22,6 +22,8 @@ const STAFF: Role[] = ['admin', 'okul', 'kantinci'];
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
 /** Bağışçıya küçük gruplar gösterilmez: 3'ten az kişi kimliği tahmin ettirebilir. */
 const K_ANON = 3;
+/** SQLite "Ç, Ş, İ" harflerini sona atar; okul adları Türkçe alfabeye göre sıralanır. */
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'tr');
 
 export interface FormInput {
   allergies: Allergy[]; diets: string[]; notes: string; emergencyName: string; emergencyPhone: string;
@@ -111,12 +113,12 @@ export class Store {
   schools(s: Session): School[] {
     this.need(s, STAFF);
     const rows = this.all(`SELECT sc.*, (SELECT COUNT(*) FROM students st WHERE st.school_id = sc.id AND st.active = 1) AS n FROM schools sc ${s.role === 'admin' ? '' : 'WHERE sc.id = ?'} ORDER BY sc.name`, ...(s.role === 'admin' ? [] : [s.schoolId]));
-    return rows.map(r => ({ id: r.id, name: r.name, city: r.city, code: r.code, studentCount: r.n }));
+    return rows.map(r => ({ id: r.id, name: r.name, city: r.city, code: r.code, studentCount: r.n })).sort(byName);
   }
   /** Veli ve bağışçının okul seçmesi için: yalnızca ad ve şehir. */
   publicSchools(s: Session) {
     this.need(s, ['veli', 'bagisci', ...STAFF]);
-    return this.all<{ id: string; name: string; city: string }>('SELECT id, name, city FROM schools ORDER BY name').map(r => ({ id: r.id, name: r.name, city: r.city }));
+    return this.all<{ id: string; name: string; city: string }>('SELECT id, name, city FROM schools').map(r => ({ id: r.id, name: r.name, city: r.city })).sort(byName);
   }
   createSchool(s: Session, b: { name: string; city: string; code: string }): School {
     this.need(s, ['admin']);

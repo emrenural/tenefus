@@ -14,6 +14,7 @@ import { Audit } from './panel/Audit.tsx';
 import { Stock } from './panel/Stock.tsx';
 import { Outbox } from './panel/Outbox.tsx';
 import { SupportPanel } from './Support.tsx';
+import { Select } from '../Select.tsx';
 
 export interface Ctx { session: Session; schoolId: string; school: SchoolT; q: string }
 
@@ -61,7 +62,8 @@ export function Panel({ session, section }: { session: Session; section: string 
         <div><h1>{current.label}</h1><span className="sub">{school ? `${school.name} · ${school.city}` : ' '}</span></div>
         <DemoPill />
         {role === 'admin'
-          ? <label className="school-pick"><School size={18} aria-hidden /><select aria-label="Okul" value={schoolId} onChange={e => setPicked(e.target.value)}>{(schools.data || []).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          ? <span className="school-pick-wrap"><Select variant="pill" ariaLabel="Okul" leading={<School size={18} />} value={schoolId} onChange={setPicked}
+            options={(schools.data || []).map(s => ({ value: s.id, label: s.name, hint: `${s.city} · ${s.studentCount ?? 0} öğrenci` }))} /></span>
           : <span className="school-pick" style={{ paddingRight: 14 }}><School size={18} aria-hidden />{school?.name}</span>}
       </header>
       <div className="dash-body">

@@ -140,7 +140,6 @@ legend { font-weight: 800; padding: 0 6px; font-family: Nunito, sans-serif; }
 .dash-top h1 { margin: 0; font-size: 26px; }
 .dash-top .sub { color: var(--muted); font-size: 14px; }
 .school-pick { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line-2); min-height: 44px; font-weight: 700; }
-.school-pick select { border: 0; min-height: 40px; width: auto; background: transparent; font-weight: 700; padding-right: 8px; }
 .dash-body { padding: 24px 28px 60px; display: grid; gap: 20px; align-content: start; }
 
 /* Göstergeler */
@@ -340,3 +339,32 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--soft
 .form label.check { display: flex; align-self: end; }
 .page > .kpis, .page > .notice { margin: 16px 0; }
 .page > .spread + .muted { margin-top: 8px; }
+
+/* ── Açılır liste (Select.tsx) ── */
+.select-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px 8px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); cursor: pointer; text-align: left; font-weight: 600; color: var(--ink); transition: border-color .12s, box-shadow .12s, background .12s; }
+.select-btn:hover:not(:disabled) { border-color: var(--pastel-2); background: #fbfdff; }
+.select-btn:focus-visible, .select-btn.open { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--soft-2); }
+.select-btn:disabled { opacity: .55; cursor: not-allowed; }
+.select-btn.empty .select-value { color: var(--muted); font-weight: 500; }
+.select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-chev { flex: none; color: var(--brand-ink); transition: transform .15s; }
+.select-btn.open .select-chev { transform: rotate(180deg); }
+.select-lead { display: inline-flex; color: var(--brand-ink); }
+.select-icon { display: inline-flex; flex: none; }
+.select-btn.pill { width: auto; max-width: 320px; border-radius: 999px; min-height: 44px; padding: 0 14px; font-weight: 700; }
+.school-pick-wrap { margin-left: auto; }
+
+.select-pop { position: fixed; z-index: 90; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 14px 40px rgb(27 38 56 / .18); overflow: hidden; animation: select-in .12s ease-out; }
+@keyframes select-in { from { opacity: 0; transform: translateY(-4px); } }
+.select-pop ul { list-style: none; margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.select-pop li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+.select-pop li.active { background: var(--soft); }
+.select-pop li.selected { color: var(--brand-ink); }
+.select-pop li.selected.active { background: var(--soft-2); }
+.select-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.select-text small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.select-check { flex: none; color: var(--brand); }
+.select-none { color: var(--muted); cursor: default !important; justify-content: center; font-weight: 500 !important; }
+.select-search { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.select-search input { border: 0 !important; box-shadow: none !important; min-height: 32px !important; padding: 0 !important; background: transparent !important; }
+@media (prefers-reduced-motion: reduce) { .select-pop { animation: none; } .select-chev { transition: none; } }

@@ -6,6 +6,7 @@ import { get, logout, send } from '../api.ts';
 import { Link, navigate } from '../router.tsx';
 import { toast } from '../toast.tsx';
 import { AllergyChips, Avatar, Brand, DemoPill, Empty, ErrorBox, Loading, Modal, date, dateTime, time, useAction, useLoad } from '../ui.tsx';
+import { Select } from '../Select.tsx';
 
 type Child = Student & { relation: string; today: Sale[]; spentToday: number; balance: number };
 
@@ -180,11 +181,11 @@ export function AddChild({ session }: { session: Session }) {
         <p className="muted">Okulu seç, çocuğunun okul numarasını ve adını yaz. E-posta adresin okulun kayıtlarındaki veli adresiyle eşleşirse hemen bağlanır; eşleşmezse okul yönetimi onaylar. Farklı okullardaki çocuklarını aynı hesaba ekleyebilirsin.</p>
         <ErrorBox error={act.error} />
         <form className="form cols" onSubmit={submit}>
-          <label className="wide">Okul<select value={f.schoolId} onChange={e => setF({ ...f, schoolId: e.target.value })} required>
-            <option value="">Okul seçin</option>{(schools.data || []).map(s => <option key={s.id} value={s.id}>{s.name} · {s.city}</option>)}</select></label>
+          <label className="wide">Okul<Select value={f.schoolId} onChange={v => setF({ ...f, schoolId: v })} placeholder="Okul seçin"
+            options={(schools.data || []).map(s => ({ value: s.id, label: s.name, hint: s.city }))} /></label>
           <label>Okul numarası<input value={f.number} onChange={e => setF({ ...f, number: e.target.value.replace(/\D/g, '') })} inputMode="numeric" required /></label>
           <label>Çocuğunun adı<input value={f.firstName} onChange={e => setF({ ...f, firstName: e.target.value })} autoComplete="off" required /></label>
-          <label>Yakınlık<select value={f.relation} onChange={e => setF({ ...f, relation: e.target.value })}>{['Anne', 'Baba', 'Vasi', 'Diğer'].map(r => <option key={r}>{r}</option>)}</select></label>
+          <label>Yakınlık<Select value={f.relation} onChange={v => setF({ ...f, relation: v })} options={['Anne', 'Baba', 'Vasi', 'Diğer'].map(r => ({ value: r, label: r }))} /></label>
           <div className="wide"><button className="btn primary" disabled={act.busy || !f.schoolId}>Ekle</button></div>
         </form>
         <p className="small muted" style={{ marginTop: 12 }}>Demo ipucu: mehmet@ornek.com ile Çınar Ortaokulu · 1005 · Defne hemen bağlanır (okul kaydında e-postası var). Başka bir öğrenci okul onayına düşer.</p>
