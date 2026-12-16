@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ban, Banknote, Boxes, Eye, HandHeart, KeyRound, Package, ReceiptText, ShieldExclamationPoint, Undo2, UserCog, UserPlus, Wallet, ClipboardList, Info, BellRing, type LucideIcon } from 'lucide-react';
+import { Ban, Banknote, Boxes, Eye, HandHeart, KeyRound, Package, ReceiptText, ShieldExclamationPoint, Undo2, UserCog, UserPlus, Wallet, ClipboardList, Info, BellRing, type IconComponent as LucideIcon } from '../../icons.tsx';
 import { tl, type AuditEntry } from '../../../shared/types.ts';
 import { get } from '../../api.ts';
 import { Empty, ErrorBox, Loading, dateTime, useLoad } from '../../ui.tsx';

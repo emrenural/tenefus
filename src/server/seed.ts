@@ -24,33 +24,33 @@ const SCHOOLS = [
   { id: 'lale', name: 'Lale Anadolu Lisesi', city: 'Ankara · Çankaya', code: 'LALE' },
 ];
 
-// [ad, kategori, fiyat(kuruş), simge, içindekiler, alerjenler, eser, doğrulandı, stok]
+// [ad, kategori, fiyat(kuruş), simge (Hugeicons adı), içindekiler, alerjenler, eser, doğrulandı, stok]
 type P = [string, string, number, string, string, AllergenId[], AllergenId[], boolean, number | null];
 const CATALOG: P[] = [
-  ['Kaşarlı tost', 'Sıcak', 4500, '🥪', 'Ekmek (buğday unu), kaşar peyniri, tereyağı', ['gluten', 'sut'], [], true, 40],
-  ['Karışık tost', 'Sıcak', 5500, '🥪', 'Ekmek (buğday unu), kaşar peyniri, dana sucuk', ['gluten', 'sut'], ['hardal'], true, 30],
-  ['Peynirli poğaça', 'Unlu mamul', 2500, '🥐', 'Buğday unu, beyaz peynir, yumurta, süt, ayçiçek yağı', ['gluten', 'sut', 'yumurta'], ['susam'], true, 35],
-  ['Simit', 'Unlu mamul', 2000, '🥯', 'Buğday unu, susam, pekmez, su, tuz', ['gluten', 'susam'], [], true, 40],
-  ['Fıstık ezmeli sandviç', 'Soğuk', 5000, '🥜', 'Tam buğday ekmeği, fıstık ezmesi, muz', ['gluten', 'yer_fistigi'], ['sert_kabuklu'], true, 15],
-  ['Ton balıklı sandviç', 'Soğuk', 6000, '🐟', 'Ekmek (buğday unu), ton balığı, mısır, mayonez (yumurta, hardal)', ['gluten', 'balik', 'yumurta', 'hardal'], [], true, 15],
-  ['Peynirli sandviç', 'Soğuk', 4500, '🧀', 'Ekmek (buğday unu), beyaz peynir, domates, salatalık', ['gluten', 'sut'], [], true, 25],
-  ['Glutensiz kek', 'Tatlı', 3500, '🧁', 'Pirinç unu, yumurta, şeker, ayçiçek yağı, kakao', ['yumurta'], [], true, 20],
-  ['Sütlü puding', 'Tatlı', 3000, '🍮', 'Süt, şeker, mısır nişastası, vanilya', ['sut'], [], true, 20],
-  ['Çikolatalı gofret', 'Paketli', 2000, '🍫', 'Şeker, buğday unu, bitkisel yağ, kakao, süt tozu, soya lesitini', ['gluten', 'sut', 'soya'], ['yer_fistigi', 'sert_kabuklu'], true, 60],
-  ['Fındıklı bar', 'Paketli', 3000, '🌰', 'Fındık, yulaf, bal, kuru üzüm', ['sert_kabuklu', 'gluten'], ['yer_fistigi', 'susam'], true, 30],
-  ['Kuru meyve karışımı', 'Paketli', 3500, '🍑', 'Kuru kayısı, kuru üzüm, kuru incir', ['sulfit'], ['sert_kabuklu', 'yer_fistigi'], true, 25],
-  ['Susamlı çubuk kraker', 'Paketli', 1500, '🥨', 'Buğday unu, susam, bitkisel yağ, tuz', ['gluten', 'susam'], [], false, 50],
-  ['Patlamış mısır', 'Paketli', 1500, '🍿', 'Mısır, ayçiçek yağı, tuz', [], [], false, 40],
-  ['Elma', 'Meyve', 1000, '🍎', 'Elma', [], [], true, 60],
-  ['Muz', 'Meyve', 1500, '🍌', 'Muz', [], [], true, 40],
-  ['Mandalina', 'Meyve', 1000, '🍊', 'Mandalina', [], [], true, 60],
-  ['Haşlanmış yumurta', 'Soğuk', 1200, '🥚', 'Yumurta', ['yumurta'], [], true, 30],
-  ['Su (0,5 L)', 'İçecek', 800, '💧', 'İçme suyu', [], [], true, null],
-  ['Ayran', 'İçecek', 1500, '🥛', 'Yoğurt (süt), su, tuz', ['sut'], [], true, 50],
-  ['Kefir', 'İçecek', 2500, '🥛', 'Fermente süt, kefir kültürü', ['sut'], [], true, 20],
-  ['Taze portakal suyu', 'İçecek', 3000, '🍹', 'Portakal', [], [], true, 20],
-  ['Ihlamur', 'İçecek', 1000, '🍵', 'Ihlamur, su', [], [], true, null],
-  ['Meyveli yoğurt', 'Tatlı', 2500, '🍓', 'Yoğurt (süt), çilek, şeker', ['sut'], [], false, 20],
+  ['Kaşarlı tost', 'Sıcak', 4500, 'sandwich', 'Ekmek (buğday unu), kaşar peyniri, tereyağı', ['gluten', 'sut'], [], true, 40],
+  ['Karışık tost', 'Sıcak', 5500, 'bread-01', 'Ekmek (buğday unu), kaşar peyniri, dana sucuk', ['gluten', 'sut'], ['hardal'], true, 30],
+  ['Peynirli poğaça', 'Unlu mamul', 2500, 'croissant', 'Buğday unu, beyaz peynir, yumurta, süt, ayçiçek yağı', ['gluten', 'sut', 'yumurta'], ['susam'], true, 35],
+  ['Simit', 'Unlu mamul', 2000, 'donut', 'Buğday unu, susam, pekmez, su, tuz', ['gluten', 'susam'], [], true, 40],
+  ['Fıstık ezmeli sandviç', 'Soğuk', 5000, 'nut', 'Tam buğday ekmeği, fıstık ezmesi, muz', ['gluten', 'yer_fistigi'], ['sert_kabuklu'], true, 15],
+  ['Ton balıklı sandviç', 'Soğuk', 6000, 'fish', 'Ekmek (buğday unu), ton balığı, mısır, mayonez (yumurta, hardal)', ['gluten', 'balik', 'yumurta', 'hardal'], [], true, 15],
+  ['Peynirli sandviç', 'Soğuk', 4500, 'cheese', 'Ekmek (buğday unu), beyaz peynir, domates, salatalık', ['gluten', 'sut'], [], true, 25],
+  ['Glutensiz kek', 'Tatlı', 3500, 'cupcake-01', 'Pirinç unu, yumurta, şeker, ayçiçek yağı, kakao', ['yumurta'], [], true, 20],
+  ['Sütlü puding', 'Tatlı', 3000, 'ice-cream-bowl', 'Süt, şeker, mısır nişastası, vanilya', ['sut'], [], true, 20],
+  ['Çikolatalı gofret', 'Paketli', 2000, 'chocolate', 'Şeker, buğday unu, bitkisel yağ, kakao, süt tozu, soya lesitini', ['gluten', 'sut', 'soya'], ['yer_fistigi', 'sert_kabuklu'], true, 60],
+  ['Fındıklı bar', 'Paketli', 3000, 'cookie', 'Fındık, yulaf, bal, kuru üzüm', ['sert_kabuklu', 'gluten'], ['yer_fistigi', 'susam'], true, 30],
+  ['Kuru meyve karışımı', 'Paketli', 3500, 'grapes', 'Kuru kayısı, kuru üzüm, kuru incir', ['sulfit'], ['sert_kabuklu', 'yer_fistigi'], true, 25],
+  ['Susamlı çubuk kraker', 'Paketli', 1500, 'wheat', 'Buğday unu, susam, bitkisel yağ, tuz', ['gluten', 'susam'], [], false, 50],
+  ['Patlamış mısır', 'Paketli', 1500, 'popcorn', 'Mısır, ayçiçek yağı, tuz', [], [], false, 40],
+  ['Elma', 'Meyve', 1000, 'apple', 'Elma', [], [], true, 60],
+  ['Muz', 'Meyve', 1500, 'banana', 'Muz', [], [], true, 40],
+  ['Mandalina', 'Meyve', 1000, 'orange', 'Mandalina', [], [], true, 60],
+  ['Haşlanmış yumurta', 'Soğuk', 1200, 'egg', 'Yumurta', ['yumurta'], [], true, 30],
+  ['Su (0,5 L)', 'İçecek', 800, 'glass-water', 'İçme suyu', [], [], true, null],
+  ['Ayran', 'İçecek', 1500, 'milk-bottle', 'Yoğurt (süt), su, tuz', ['sut'], [], true, 50],
+  ['Kefir', 'İçecek', 2500, 'milk-carton', 'Fermente süt, kefir kültürü', ['sut'], [], true, 20],
+  ['Taze portakal suyu', 'İçecek', 3000, 'drink', 'Portakal', [], [], true, 20],
+  ['Ihlamur', 'İçecek', 1000, 'tea', 'Ihlamur, su', [], [], true, null],
+  ['Meyveli yoğurt', 'Tatlı', 2500, 'yogurt', 'Yoğurt (süt), çilek, şeker', ['sut'], [], false, 20],
 ];
 
 /** Kardeşler aynı soyadını taşır; velilere bağlı öğrenciler sabit tanımlanır. */
@@ -122,14 +122,14 @@ function seed(db: DatabaseSync) {
 
   for (const s of SCHOOLS) {
     const kantinci = DEMO_ACCOUNTS.find(a => a.role === 'kantinci' && a.school === s.id)!;
-    const products: { id: string; price: number; name: string; emoji: string; category: string; allergens: AllergenId[]; traces: AllergenId[]; verified: boolean; stock: number | null }[] = [];
-    for (const [name, category, price, emoji, ingredients, allergens, traces, verified, stock] of CATALOG) {
+    const products: { id: string; price: number; name: string; icon: string; category: string; allergens: AllergenId[]; traces: AllergenId[]; verified: boolean; stock: number | null }[] = [];
+    for (const [name, category, price, icon, ingredients, allergens, traces, verified, stock] of CATALOG) {
       const id = uid();
-      db.prepare(`INSERT INTO products(id, school_id, name, category, price, emoji, ingredients, allergens, traces, verified, verified_by, verified_at, source, stock, low_at, created_at, updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, s.id, name, category, price, emoji, ingredients, JSON.stringify(allergens), JSON.stringify(traces),
+      db.prepare(`INSERT INTO products(id, school_id, name, category, price, icon, ingredients, allergens, traces, verified, verified_by, verified_at, source, stock, low_at, created_at, updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, s.id, name, category, price, icon, ingredients, JSON.stringify(allergens), JSON.stringify(traces),
         verified ? 1 : 0, verified ? kantinci.name : null, verified ? t0 : null, verified ? 'manuel' : 'ai', stock, 5, t0, t0);
       if (stock !== null) db.prepare('INSERT INTO stock_movements VALUES(?,?,?,?,?,?,?,?,?,?)').run(uid(), s.id, id, 'giris', stock, stock, null, kantinci.name, 'Dönem başı mal girişi', ago(7, 7).toISOString());
-      products.push({ id, price, name, emoji, category, allergens, traces, verified, stock });
+      products.push({ id, price, name, icon, category, allergens, traces, verified, stock });
     }
 
     const students: { id: string; allergies: Allergy[]; blocked: string[]; spec: S }[] = [];
@@ -189,7 +189,7 @@ function seed(db: DatabaseSync) {
         const code = nextCounter(db, `sale:${s.id}`, 1);
         db.prepare('INSERT INTO sales(id, code, school_id, student_id, cashier_id, cashier_name, total, method, at, day) VALUES(?,?,?,?,?,?,?,?,?,?)').run(saleId, code, s.id, st.id, users[kantinci.username], kantinci.name, total, method, iso, dayOf(iso));
         for (const l of lines) {
-          db.prepare('INSERT INTO sale_lines VALUES(?,?,?,?,?,?,?,?,?)').run(uid(), saleId, l.p.id, l.p.name, l.p.emoji, l.p.price, l.qty, 'uygun', '[]');
+          db.prepare('INSERT INTO sale_lines VALUES(?,?,?,?,?,?,?,?,?)').run(uid(), saleId, l.p.id, l.p.name, l.p.icon, l.p.price, l.qty, 'uygun', '[]');
           const cur = stock.get(l.p.id);
           if (cur !== null && cur !== undefined) { stock.set(l.p.id, cur - l.qty); db.prepare('INSERT INTO stock_movements VALUES(?,?,?,?,?,?,?,?,?,?)').run(uid(), s.id, l.p.id, 'satis', -l.qty, cur - l.qty, saleId, kantinci.name, '', iso); }
         }

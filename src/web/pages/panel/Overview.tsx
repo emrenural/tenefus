@@ -1,4 +1,4 @@
-import { BellRing, ClipboardList, HandHeart, PackageX, PackageSearch, ReceiptText, ShieldExclamationPoint, UserPlus, UsersRound, Wallet } from 'lucide-react';
+import { BellRing, ClipboardList, HandHeart, PackageX, PackageSearch, ReceiptText, ShieldExclamationPoint, UserPlus, UsersRound, Wallet, ProductIcon } from '../../icons.tsx';
 import { tl, type Overview as O } from '../../../shared/types.ts';
 import { get, send } from '../../api.ts';
 import { Link } from '../../router.tsx';
@@ -50,7 +50,7 @@ export function Overview({ ctx }: { ctx: Ctx }) {
         </details>
       </div> : <div className="card">
         <h2>En çok tercih edilenler · 7 gün</h2><span className="small muted">Beslenme dengesini izlemek için adet bazında</span>
-        {d.top.map(t => <div key={t.name} className="hbar"><span aria-hidden>{t.emoji}</span><span>{t.name}</span><span className="track"><i style={{ width: `${(t.qty / maxT) * 100}%` }} /></span><b className="tnum">{t.qty}</b></div>)}
+        {d.top.map(t => <div key={t.name} className="hbar"><ProductIcon icon={t.icon} size={32} /><span>{t.name}</span><span className="track"><i style={{ width: `${(t.qty / maxT) * 100}%` }} /></span><b className="tnum">{t.qty}</b></div>)}
       </div>}
       <div className="card">
         <h2>Bugün saatlik yoğunluk</h2><span className="small muted">Teneffüs saatleri planlamasına yardımcı olur</span>
@@ -61,7 +61,7 @@ export function Overview({ ctx }: { ctx: Ctx }) {
     </div>
     {d.money && <div className="card">
       <h2>En çok satanlar · 7 gün</h2>
-      {d.top.map(t => <div key={t.name} className="hbar"><span aria-hidden>{t.emoji}</span><span>{t.name}</span><span className="track"><i style={{ width: `${(t.qty / maxT) * 100}%` }} /></span><b className="tnum">{t.qty}</b></div>)}
+      {d.top.map(t => <div key={t.name} className="hbar"><ProductIcon icon={t.icon} size={32} /><span>{t.name}</span><span className="track"><i style={{ width: `${(t.qty / maxT) * 100}%` }} /></span><b className="tnum">{t.qty}</b></div>)}
     </div>}
     {role === 'admin' && <div className="card">
       <div className="card-head"><div><h2>Gün sonu görevi</h2><span className="small muted">Gerçekte her gün 18:00'de kendiliğinden çalışır. Velilere gün özeti ve "birkaç gündür alışveriş yok" bildirimleri hazırlar.</span></div>

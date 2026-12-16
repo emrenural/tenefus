@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { allergenLabel, severityLabel } from '../shared/allergens.ts';
 import { APP_NAME, APP_TAGLINE, type Allergy } from '../shared/types.ts';
 import { ClientError } from './api.ts';
+import { createAvatar } from '@dicebear/core';
+import * as notionists from '@dicebear/notionists';
+import { Check, ShieldExclamationPoint, X } from './icons.tsx';
 
 const TZ = 'Europe/Istanbul';
 export const time = (iso?: string | null) => iso ? new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ }).format(new Date(iso)) : '—';
@@ -17,7 +20,7 @@ export function Brand({ small }: { small?: boolean }) {
   </span>;
 }
 
-export const DemoPill = ({ children = 'Demo' }: { children?: ReactNode }) => <span className="demo-pill" role="note">● {children}</span>;
+export const DemoPill = ({ children = 'Demo' }: { children?: ReactNode }) => <span className="demo-pill" role="note">{children}</span>;
 
 export function Loading({ label = 'Yükleniyor…' }: { label?: string }) {
   return <div className="state-box" role="status" aria-live="polite"><span className="spinner" aria-hidden /> {label}</div>;
@@ -62,45 +65,22 @@ export function useAction() {
 
 const sevOrder = { hayati: 0, ciddi: 1, hafif: 2 } as const;
 export function AllergyChips({ allergies, none = 'Bilinen alerji yok' }: { allergies: Allergy[]; none?: ReactNode }) {
-  if (!allergies.length) return <span className="strip-none">✓ {none}</span>;
+  if (!allergies.length) return <span className="strip-none"><Check size={16} /> {none}</span>;
   return <div className="allergy-strip">
     {[...allergies].sort((a, b) => sevOrder[a.severity] - sevOrder[b.severity]).map(a =>
       <span key={a.allergen} className={`badge ${a.severity === 'hafif' ? 'warn' : `allergy ${a.severity}`}`}>
-        {a.severity === 'hayati' && '⚠ '}{allergenLabel(a.allergen)} · {severityLabel(a.severity)}
+        {a.severity === 'hayati' && <ShieldExclamationPoint size={14} />}{allergenLabel(a.allergen)} · {severityLabel(a.severity)}
       </span>)}
   </div>;
 }
 
 /* ───────────── Avatar ─────────────
- * Demo öğrencileri için tekrarlanabilir çizim avatar. Gerçek fotoğraf yüklenince o gösterilir.
- * Demoda gerçek çocuk fotoğrafı kullanılmaz. */
-function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-const BG = ['#dcebfb', '#dff3ec', '#ece8fb', '#fdeee2', '#fdf6d8', '#e3f1f8'];
-const SKIN = ['#f6d7bd', '#eec39f', '#d9a57c', '#b97f57', '#8d5a3b'];
-const HAIR = ['#2b1d14', '#4a2f1e', '#7a4b26', '#a8702f', '#c9973f', '#1b1b1f'];
-const SHIRT = ['#7fa9dc', '#8fcfb4', '#b6a7e8', '#f0b58f', '#e9cf6e'];
+ * Fotoğraf yüklenmemiş öğrenciler için tekrarlanabilir çizim avatar: DiceBear "Notionists" (Zoish, CC0 1.0).
+ * Tarayıcıda üretilir; dış sunucuya istek gitmez. Demoda gerçek çocuk fotoğrafı kullanılmaz. */
+const AVATAR_BG = ['dcebfb', 'dff3ec', 'ece8fb', 'fdeee2', 'fdf6d8', 'e3f1f8'];
 export function Avatar({ seed, photo, size = 96, label }: { seed: string; photo?: string | null; size?: number; label?: string }) {
-  const svg = useMemo(() => {
-    const h = hash(seed);
-    const bg = BG[h % BG.length], skin = SKIN[(h >>> 3) % SKIN.length], hair = HAIR[(h >>> 6) % HAIR.length], style = (h >>> 9) % 3, glasses = (h >>> 12) % 5 === 0, shirt = SHIRT[(h >>> 15) % SHIRT.length];
-    const eye = (x: number) => <g><ellipse cx={x} cy="51" rx="3.4" ry="3.8" fill="#fff" /><circle cx={x} cy="51.6" r="2.3" fill="#1b2638" /><circle cx={x + .8} cy="50.6" r=".7" fill="#fff" /></g>;
-    return <svg viewBox="0 0 100 100" width={size} height={size} className="avatar" role="img" aria-label={label || 'Öğrenci avatarı'}>
-      <rect width="100" height="100" fill={bg} />
-      {style === 1 && <path d="M24 46 Q22 86 32 92 L68 92 Q78 86 76 46 Q76 18 50 18 Q24 18 24 46 Z" fill={hair} />}
-      <path d="M22 100 Q24 76 50 74 Q76 76 78 100 Z" fill={shirt} />
-      <rect x="43" y="64" width="14" height="13" rx="5" fill={skin} />
-      <ellipse cx="50" cy="50" rx="20" ry="22" fill={skin} stroke="rgb(0 0 0 / .08)" />
-      {style === 0 && <path d="M29 48 Q27 24 50 23 Q73 24 71 48 Q69 36 60 33 Q52 39 40 35 Q31 38 29 48 Z" fill={hair} />}
-      {style === 1 && <path d="M30 46 Q30 26 50 26 Q70 26 70 46 Q66 34 50 34 Q34 34 30 46 Z" fill={hair} />}
-      {style === 2 && <g fill={hair}><circle cx="50" cy="27" r="10" /><path d="M30 44 Q30 28 50 28 Q70 28 70 44 Q60 36 50 36 Q40 36 30 44 Z" /></g>}
-      {eye(42)}{eye(58)}
-      {glasses && <g fill="none" stroke="#1b2638" strokeWidth="1.5"><circle cx="42" cy="51" r="6.2" /><circle cx="58" cy="51" r="6.2" /><path d="M48.2 51h3.6" /></g>}
-      <path d="M44 61 Q50 65.5 56 61" stroke="#5a2a20" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-      <circle cx="36" cy="58" r="3" fill="#f28c80" opacity=".35" /><circle cx="64" cy="58" r="3" fill="#f28c80" opacity=".35" />
-    </svg>;
-  }, [seed, size, label]);
-  if (photo) return <img src={photo} width={size} height={size} className="avatar" alt={label || 'Öğrenci fotoğrafı'} />;
-  return svg;
+  const uri = useMemo(() => photo ? null : createAvatar(notionists, { seed, backgroundColor: AVATAR_BG, scale: 110, translateY: 4, beardProbability: 0 }).toDataUri(), [seed, photo]);
+  return <img src={photo || uri!} width={size} height={size} className="avatar" alt={label || (photo ? 'Öğrenci fotoğrafı' : 'Öğrenci avatarı')} />;
 }
 
 /** Fotoğrafı tarayıcıda 320 px'e küçültür; sunucuya küçük bir JPEG gider. */
@@ -126,7 +106,7 @@ export function Drawer({ title, children, onClose }: { title: ReactNode; childre
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [onClose]);
   return <div className="drawer-bg" onMouseDown={e => e.target === e.currentTarget && onClose()}>
     <div className="drawer" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
-      <div className="spread"><h2 style={{ margin: 0 }}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Kapat">✕</button></div>
+      <div className="spread"><h2 style={{ margin: 0 }}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Kapat"><X size={18} /></button></div>
       {children}
     </div>
   </div>;

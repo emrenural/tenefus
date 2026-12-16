@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Accessibility, Check, Plus, Search, UserPlus, X } from 'lucide-react';
+import { Accessibility, Check, Plus, Search, UserPlus, X, ProductIcon } from '../../icons.tsx';
 import { FLAG_LABELS } from '../../../shared/allergy.ts';
 import { dietLabel } from '../../../shared/allergens.ts';
 import { ageOf, tl, type Gender, type LineFlag, type Student } from '../../../shared/types.ts';
@@ -11,7 +11,7 @@ import { Select } from '../../Select.tsx';
 
 interface Profile {
   student: Student; lastTopup: string | null; supportTotal: number;
-  groups: Record<LineFlag, { name: string; emoji: string; reasons: string[] }[]>;
+  groups: Record<LineFlag, { name: string; icon: string; reasons: string[] }[]>;
   guardians: { name: string; relation: string }[];
 }
 interface Req { id: string; relation: string; at: string; parent: string; email: string; student: string; number: string; className: string }
@@ -115,7 +115,7 @@ function ProfileDrawer({ id, onClose, onChanged }: { id: string; onClose: () => 
       {GROUP_ORDER.filter(g => p.data!.groups[g.flag].length).map(g => <div key={g.flag} className={`can-group ${g.flag}`}>
         <div className="spread"><b>{g.title} <span className="muted">({p.data!.groups[g.flag].length})</span></b><span className="badge">{FLAG_LABELS[g.flag]}</span></div>
         {g.hint && <span className="hint">{g.hint}</span>}
-        <div className="can-items">{p.data!.groups[g.flag].map(x => <span key={x.name} title={x.reasons.join(' · ')}>{x.emoji} {x.name}</span>)}</div>
+        <div className="can-items">{p.data!.groups[g.flag].map(x => <span key={x.name} title={x.reasons.join(' · ')} className="prod-cell sm"><ProductIcon icon={x.icon} size={24} />{x.name}</span>)}</div>
       </div>)}
       <p className="small muted" style={{ margin: 0 }}>Öğrencinin aldığı ürünler ve harcama geçmişi yalnızca velisine, öğrencinin kendisine ve sistem yöneticisine açıktır.</p>
     </>}

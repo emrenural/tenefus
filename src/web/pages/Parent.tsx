@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Banknote, Bell, ChevronLeft, ClipboardList, Clock, HandHeart, LogOut, Plus, Wallet, CircleExclamationPoint } from 'lucide-react';
+import { Banknote, Bell, ChevronLeft, ClipboardList, Clock, HandHeart, LogOut, Plus, Wallet, CircleExclamationPoint, ProductIcon } from '../icons.tsx';
 import { dietLabel } from '../../shared/allergens.ts';
 import { CHANNEL_LABELS, LEDGER_LABELS, tl, type LedgerEntry, type Notification, type Sale, type Session, type Student } from '../../shared/types.ts';
 import { get, logout, send } from '../api.ts';
@@ -58,7 +58,7 @@ export function ParentHome({ session }: { session: Session }) {
             <div className="spread"><b>Bugün kantinden</b><span className="tnum"><b>{tl(k.spentToday)}</b></span></div>
             {!k.today.length ? <p className="muted small" style={{ margin: '6px 0 0' }}>Bugün henüz alışveriş yok.</p> :
               <ul className="today-list">{k.today.flatMap(s => s.lines.map((l, i) => <li key={s.id + i} style={s.status === 'iade' ? { opacity: .55, textDecoration: 'line-through' } : undefined}>
-                <span className="row" style={{ gap: 10 }}><span className="em">{l.emoji}</span><span>{l.qty > 1 && `${l.qty}× `}{l.name}{l.flag === 'engel' && <span className="badge allergy" style={{ marginLeft: 6 }}>Gerekçeli satış</span>}{i === 0 && s.method === 'nakit' && <span className="badge warn" style={{ marginLeft: 6 }}>Nakit</span>}</span></span>
+                <span className="row" style={{ gap: 10 }}><ProductIcon icon={l.icon} size={34} /><span>{l.qty > 1 && `${l.qty}× `}{l.name}{l.flag === 'engel' && <span className="badge allergy" style={{ marginLeft: 6 }}>Gerekçeli satış</span>}{i === 0 && s.method === 'nakit' && <span className="badge warn" style={{ marginLeft: 6 }}>Nakit</span>}</span></span>
                 <span className="small muted tnum">{time(s.at)}</span>
               </li>))}</ul>}
           </div>
@@ -144,7 +144,7 @@ export function ChildPage({ session, id }: { session: Session; id: string }) {
         <div className="tabs"><button className={`chip ${tab === 'alis' ? 'on' : ''}`} onClick={() => setTab('alis')}>Alışverişler</button><button className={`chip ${tab === 'hareket' ? 'on' : ''}`} onClick={() => setTab('hareket')}>Hesap hareketleri</button></div>
         {tab === 'alis' ? (!d.data!.sales.length ? <Empty>Henüz alışveriş yok.</Empty> :
           <ul className="today-list">{d.data!.sales.map(x => <li key={x.id}>
-            <span><b>{x.lines.map(l => `${l.emoji} ${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`).join(', ')}</b><br /><span className="small muted">{dateTime(x.at)} · {x.cashierName}</span>
+            <span><b>{x.lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`).join(', ')}</b><br /><span className="small muted">{dateTime(x.at)} · {x.cashierName}</span>
               {x.method === 'nakit' && <span className="badge warn" style={{ marginLeft: 6 }}><Banknote size={12} /> Nakit · bakiyeden düşülmedi</span>}
               {x.status === 'iade' && <span className="badge muted" style={{ marginLeft: 6 }}>İade edildi</span>}</span>
             <span className="tnum"><b>{tl(x.total)}</b></span></li>)}</ul>)

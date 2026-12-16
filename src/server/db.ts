@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS student_allergies(student_id TEXT NOT NULL REFERENCES
 CREATE TABLE IF NOT EXISTS consents(id TEXT PRIMARY KEY, student_id TEXT NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, granted INTEGER NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS products(
   id TEXT PRIMARY KEY, school_id TEXT NOT NULL REFERENCES schools(id), name TEXT NOT NULL, category TEXT NOT NULL,
-  price INTEGER NOT NULL CHECK(price >= 0), emoji TEXT NOT NULL DEFAULT '🍽️', barcode TEXT NOT NULL DEFAULT '',
+  price INTEGER NOT NULL CHECK(price >= 0), icon TEXT NOT NULL DEFAULT 'serving-food', barcode TEXT NOT NULL DEFAULT '',
   ingredients TEXT NOT NULL DEFAULT '', allergens TEXT NOT NULL DEFAULT '[]', traces TEXT NOT NULL DEFAULT '[]',
   verified INTEGER NOT NULL DEFAULT 0, verified_by TEXT, verified_at TEXT, source TEXT NOT NULL DEFAULT 'manuel',
   stock INTEGER CHECK(stock IS NULL OR stock >= 0), low_at INTEGER NOT NULL DEFAULT 5,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS sales(
   at TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'tamam', override_reason TEXT, refund_reason TEXT);
 CREATE INDEX IF NOT EXISTS sales_school_day ON sales(school_id, day);
 CREATE INDEX IF NOT EXISTS sales_student ON sales(student_id, at);
-CREATE TABLE IF NOT EXISTS sale_lines(id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id), product_id TEXT NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, unit_price INTEGER NOT NULL, qty INTEGER NOT NULL, flag TEXT NOT NULL, reasons TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS sale_lines(id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id), product_id TEXT NOT NULL, name TEXT NOT NULL, icon TEXT NOT NULL, unit_price INTEGER NOT NULL, qty INTEGER NOT NULL, flag TEXT NOT NULL, reasons TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS ledger(id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES students(id), kind TEXT NOT NULL, amount INTEGER NOT NULL, sale_id TEXT, program_id TEXT, actor_id TEXT, actor_name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ledger_student ON ledger(student_id, at);
 CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, student_id TEXT NOT NULL, event TEXT NOT NULL, channels TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0);
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS idempotency(session_id TEXT NOT NULL, key TEXT NOT NU
 CREATE TABLE IF NOT EXISTS counters(name TEXT PRIMARY KEY, value INTEGER NOT NULL);
 `;
 
-export function openDb(path = process.env.KANTIN_DB_PATH || '.data/kantin-v2.sqlite') {
+export function openDb(path = process.env.KANTIN_DB_PATH || '.data/kantin-v3.sqlite') {
   if (path !== ':memory:') mkdirSync(path.substring(0, path.lastIndexOf('/')) || '.', { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus } from '../../icons.tsx';
 import { ROLE_LABELS, type School, type StaffUser } from '../../../shared/types.ts';
 import { get, send } from '../../api.ts';
 import { toast } from '../../toast.tsx';

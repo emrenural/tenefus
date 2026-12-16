@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BadgeCheck, Pencil, Plus, Search, Sparkles, X } from 'lucide-react';
+import { BadgeCheck, Pencil, Plus, Search, Sparkles, X, ProductIcon, FOOD_ICONS } from '../../icons.tsx';
 import { ALLERGENS, allergenLabel, type AllergenId } from '../../../shared/allergens.ts';
 import { tl, type Product } from '../../../shared/types.ts';
 import { get, send } from '../../api.ts';
@@ -7,8 +7,7 @@ import { toast } from '../../toast.tsx';
 import { Empty, ErrorBox, Loading, dateTime, useAction, useLoad } from '../../ui.tsx';
 import type { Ctx } from '../Panel.tsx';
 
-const EMPTY = { name: '', category: 'Paketli', price: 0, emoji: '🍽️', barcode: '', ingredients: '', allergens: [] as AllergenId[], traces: [] as AllergenId[], verified: false, active: true, stock: null as number | null, lowAt: 5 };
-const EMOJIS = ['🥪', '🥐', '🥯', '🧀', '🥜', '🐟', '🧁', '🍮', '🍫', '🌰', '🍿', '🥨', '🍎', '🍌', '🍊', '🥚', '💧', '🥛', '🍹', '🍵', '🍓', '🍽️'];
+const EMPTY = { name: '', category: 'Paketli', price: 0, icon: 'serving-food', barcode: '', ingredients: '', allergens: [] as AllergenId[], traces: [] as AllergenId[], verified: false, active: true, stock: null as number | null, lowAt: 5 };
 
 export function Products({ ctx }: { ctx: Ctx }) {
   const canEdit = ctx.session.role !== 'okul';
@@ -32,7 +31,7 @@ export function Products({ ctx }: { ctx: Ctx }) {
       <div className="table-wrap"><table>
         <thead><tr><th>Ürün</th><th>İçerir</th><th>Eser miktar</th><th>Doğrulama</th><th className="num">Stok</th><th className="num">Fiyat</th>{canEdit && <th />}</tr></thead>
         <tbody>{rows.map(p => <tr key={p.id} style={p.active ? undefined : { opacity: .5 }}>
-          <td><span style={{ fontSize: 22, marginRight: 8 }} aria-hidden>{p.emoji}</span><b>{p.name}</b><div className="small muted">{p.category}{!p.active && ' · satışta değil'}</div></td>
+          <td><span className="prod-cell"><ProductIcon icon={p.icon} size={40} /><span><b>{p.name}</b><div className="small muted">{p.category}{!p.active && ' · satışta değil'}</div></span></span></td>
           <td>{p.allergens.length ? <div className="row" style={{ gap: 4 }}>{p.allergens.map(a => <span key={a} className="badge allergy">{allergenLabel(a)}</span>)}</div> : <span className="muted small">—</span>}</td>
           <td>{p.traces.length ? <div className="row" style={{ gap: 4 }}>{p.traces.map(a => <span key={a} className="badge warn">{allergenLabel(a)}</span>)}</div> : <span className="muted small">—</span>}</td>
           <td>{p.verified ? <span className="badge ok" title={`${p.verifiedBy} · ${dateTime(p.verifiedAt)}`}><BadgeCheck size={14} /> Doğrulandı</span> : <span className="badge warn">{p.source === 'ai' ? <><Sparkles size={14} /> YZ taslağı</> : 'Doğrulanmadı'}</span>}</td>
@@ -59,7 +58,7 @@ function ProductDrawer({ ctx, initial, onClose, onSaved }: { ctx: Ctx; initial: 
     change({ [k]: on ? p[k].filter(x => x !== a) : [...p[k], a], [other]: p[other].filter(x => x !== a) } as Partial<typeof p>);
   };
   const kurus = Math.round(Number(price.replace(',', '.')) * 100);
-  const save = () => act.run('save', () => send('/products', { id: p.id, name: p.name, category: p.category, emoji: p.emoji, barcode: p.barcode, ingredients: p.ingredients, allergens: p.allergens, traces: p.traces, verified: p.verified, active: p.active,
+  const save = () => act.run('save', () => send('/products', { id: p.id, name: p.name, category: p.category, icon: p.icon, barcode: p.barcode, ingredients: p.ingredients, allergens: p.allergens, traces: p.traces, verified: p.verified, active: p.active,
     schoolId: ctx.schoolId, price: kurus, trackStock: track, lowAt: Number(p.lowAt) || 0, ...(!initial.id && track ? { initialStock: Number(initialStock) || 0 } : {}) })).then(r => { if (r) { toast(initial.id ? 'Ürün güncellendi' : 'Ürün eklendi'); onSaved(); } });
 
   return <div className="drawer-bg" onMouseDown={e => e.target === e.currentTarget && onClose()}>
@@ -71,7 +70,7 @@ function ProductDrawer({ ctx, initial, onClose, onSaved }: { ctx: Ctx; initial: 
         <label>Kategori<input value={p.category} onChange={e => change({ category: e.target.value })} list="cats" /><datalist id="cats">{['Sıcak', 'Soğuk', 'Unlu mamul', 'Paketli', 'Meyve', 'İçecek', 'Tatlı'].map(c => <option key={c} value={c} />)}</datalist></label>
         <label>Fiyat (₺)<input value={price} onChange={e => setPrice(e.target.value.replace(/[^\d,.]/g, ''))} inputMode="decimal" /></label>
         <label>Barkod<input value={p.barcode} onChange={e => change({ barcode: e.target.value })} inputMode="numeric" /></label>
-        <label className="wide">Simge<div className="pick-grid">{EMOJIS.map(e => <button type="button" key={e} className="pick" aria-pressed={p.emoji === e} onClick={() => change({ emoji: e })} style={{ fontSize: 18 }}>{e}</button>)}</div></label>
+        <label className="wide">Simge<div className="pick-grid">{FOOD_ICONS.map(e => <button type="button" key={e} className="icon-pick" aria-pressed={p.icon === e} aria-label={e} onClick={() => change({ icon: e })}><ProductIcon icon={e} size={40} /></button>)}</div></label>
         <label className="wide">İçindekiler (paket üzerindeki gibi)<textarea value={p.ingredients} onChange={e => change({ ingredients: e.target.value })} /></label>
       </div>
       <fieldset><legend>İçerir</legend>

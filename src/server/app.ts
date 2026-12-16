@@ -38,7 +38,7 @@ const S = {
   topup: z.object({ amount: z.number().int() }),
   product: z.object({
     id: z.string().optional(), schoolId: z.string().optional(), name: z.string().trim().min(2).max(80), category: z.string().trim().min(2).max(40),
-    price: z.number().int(), emoji: z.string().max(8), barcode: z.string().max(32), ingredients: z.string().max(1000),
+    price: z.number().int(), icon: z.string().max(40), barcode: z.string().max(32), ingredients: z.string().max(1000),
     allergens: z.array(allergen).max(14), traces: z.array(allergen).max(14), verified: z.boolean(), active: z.boolean(),
     trackStock: z.boolean(), initialStock: z.number().int().min(0).max(10000).optional(), lowAt: z.number().int().min(0).max(1000),
   }),

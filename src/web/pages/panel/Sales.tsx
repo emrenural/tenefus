@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Undo2 } from 'lucide-react';
+import { Lock, Undo2, ProductIcon } from '../../icons.tsx';
 import { tl, type Sale } from '../../../shared/types.ts';
 import { get, send } from '../../api.ts';
 import { toast } from '../../toast.tsx';
@@ -28,8 +28,8 @@ export function Sales({ ctx }: { ctx: Ctx }) {
         <thead><tr><th>#</th><th>Saat</th><th>Öğrenci</th><th>Ürünler</th><th>Ödeme</th><th>Kasiyer</th><th className="num">Tutar</th><th /></tr></thead>
         <tbody>{list.data.map(s => <tr key={s.id} style={s.status === 'iade' ? { opacity: .55 } : undefined}>
           <td className="tnum">{s.code}</td><td className="tnum">{time(s.at)}</td>
-          <td>{s.studentId ? <><b>{s.studentName}</b><div className="small muted">{s.className} · {s.studentNumber}</div></> : <span className="muted small" title="Nakit alışverişte öğrenci kimliği yalnızca sistem yöneticisi, veli ve öğrenciye görünür">🔒 {s.studentName}</span>}</td>
-          <td>{s.lines.map(l => `${l.emoji} ${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`).join(', ')}
+          <td>{s.studentId ? <><b>{s.studentName}</b><div className="small muted">{s.className} · {s.studentNumber}</div></> : <span className="muted small" title="Nakit alışverişte öğrenci kimliği yalnızca sistem yöneticisi, veli ve öğrenciye görünür"><Lock size={14} style={{ verticalAlign: -2 }} /> {s.studentName}</span>}</td>
+          <td><span className="line-icons">{s.lines.map((l, i) => <ProductIcon key={i} icon={l.icon} size={26} />)}</span>{s.lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`).join(', ')}
             {s.overrideReason && <div className="small" style={{ color: 'var(--allergy-dark)' }}>Gerekçeli alerji satışı: “{s.overrideReason}”</div>}</td>
           <td>{s.method === 'nakit' ? <span className="badge warn">Nakit</span> : <span className="badge">Bakiye</span>}</td>
           <td className="small">{s.cashierName}</td>

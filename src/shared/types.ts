@@ -44,7 +44,7 @@ export interface Student extends CashierStudent {
 }
 
 export interface Product {
-  id: string; schoolId: string; name: string; category: string; price: number; emoji: string;
+  id: string; schoolId: string; name: string; category: string; price: number; icon: string;
   barcode: string; ingredients: string; allergens: AllergenId[]; traces: AllergenId[];
   verified: boolean; verifiedBy: string | null; verifiedAt: string | null; source: 'manuel' | 'ai';
   active: boolean; updatedAt: string;
@@ -54,10 +54,10 @@ export interface Product {
 
 export type StockKind = 'giris' | 'sayim' | 'fire' | 'satis' | 'iade';
 export const STOCK_LABELS: Record<StockKind, string> = { giris: 'Mal girişi', sayim: 'Sayım', fire: 'Fire', satis: 'Satış', iade: 'İade' };
-export interface StockMovement { id: string; productId: string; productName: string; emoji: string; kind: StockKind; delta: number; after: number; actorName: string; note: string; at: string }
+export interface StockMovement { id: string; productId: string; productName: string; icon: string; kind: StockKind; delta: number; after: number; actorName: string; note: string; at: string }
 
 export type LineFlag = 'uygun' | 'uyari' | 'engel' | 'kisit' | 'yasak';
-export interface SaleLine { productId: string; name: string; emoji: string; unitPrice: number; qty: number; flag: LineFlag; reasons: string[] }
+export interface SaleLine { productId: string; name: string; icon: string; unitPrice: number; qty: number; flag: LineFlag; reasons: string[] }
 export type PayMethod = 'bakiye' | 'nakit';
 export interface Sale {
   id: string; code: number; schoolId: string; studentId: string | null; studentName: string; studentNumber: string; className: string;
@@ -120,7 +120,7 @@ export interface Overview {
   money: { revenue: number; balanceRevenue: number; cashRevenue: number; week: { day: string; revenue: number; sales: number }[] } | null;
   today: { sales: number; students: number; flagged: number };
   hourly: { hour: number; sales: number }[];
-  top: { name: string; emoji: string; qty: number }[];
+  top: { name: string; icon: string; qty: number }[];
   students: { total: number; formCompleted: number; withAllergy: number; noTopup14: number; pendingRequests: number };
   unverifiedProducts: number; lowStock: number; pendingPrograms: number;
 }

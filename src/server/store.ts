@@ -173,8 +173,8 @@ export class Store {
     const sid = this.scope(s, r.school_id);
     const st = this.fullView(r, { balance: true });
     const products = this.all('SELECT * FROM products WHERE school_id = ? AND active = 1 ORDER BY category, name', sid).map(p => this.product(p));
-    const groups: Record<LineFlag, { name: string; emoji: string; reasons: string[] }[]> = { uygun: [], uyari: [], engel: [], kisit: [], yasak: [] };
-    for (const p of products) { const c = checkProduct(p, st.allergies, st.blockedCategories); groups[c.flag].push({ name: p.name, emoji: p.emoji, reasons: c.reasons }); }
+    const groups: Record<LineFlag, { name: string; icon: string; reasons: string[] }[]> = { uygun: [], uyari: [], engel: [], kisit: [], yasak: [] };
+    for (const p of products) { const c = checkProduct(p, st.allergies, st.blockedCategories); groups[c.flag].push({ name: p.name, icon: p.icon, reasons: c.reasons }); }
     const lastTopup = this.one<{ at: string }>(`SELECT at FROM ledger WHERE student_id = ? AND kind = 'yukleme' ORDER BY at DESC LIMIT 1`, id)?.at ?? null;
     const support = this.one<{ t: number }>(`SELECT COALESCE(SUM(amount),0) AS t FROM ledger WHERE student_id = ? AND kind = 'burs'`, id)!.t;
     return {
@@ -414,7 +414,7 @@ export class Store {
   // ───────────────────────── Ürünler ve stok ─────────────────────────
   private product(r: Row): Product {
     return {
-      id: r.id, schoolId: r.school_id, name: r.name, category: r.category, price: r.price, emoji: r.emoji, barcode: r.barcode,
+      id: r.id, schoolId: r.school_id, name: r.name, category: r.category, price: r.price, icon: r.icon, barcode: r.barcode,
       ingredients: r.ingredients, allergens: json(r.allergens), traces: json(r.traces), verified: !!r.verified,
       verifiedBy: r.verified_by, verifiedAt: r.verified_at, source: r.source, active: !!r.active, updatedAt: r.updated_at,
       stock: r.stock, lowAt: r.low_at,
@@ -426,7 +426,7 @@ export class Store {
     return this.all(`SELECT * FROM products WHERE school_id = ? ${includeInactive ? '' : 'AND active = 1'} ORDER BY category, name`, sid).map(r => this.product(r));
   }
   saveProduct(s: Session, b: {
-    id?: string; schoolId?: string; name: string; category: string; price: number; emoji: string; barcode: string;
+    id?: string; schoolId?: string; name: string; category: string; price: number; icon: string; barcode: string;
     ingredients: string; allergens: AllergenId[]; traces: AllergenId[]; verified: boolean; active: boolean;
     trackStock: boolean; initialStock?: number; lowAt: number;
   }): Product {
@@ -446,8 +446,8 @@ export class Store {
       // Stok takibi açılıyorsa 0'dan başlar (mal girişiyle doldurulur); kapatılıyorsa null olur.
       const stock = b.trackStock ? (old.stock ?? 0) : null;
       tx(this.db, () => {
-        this.run(`UPDATE products SET name=?, category=?, price=?, emoji=?, barcode=?, ingredients=?, allergens=?, traces=?, verified=?, verified_by=?, verified_at=?, active=?, stock=?, low_at=?, updated_at=? WHERE id=?`,
-          b.name.trim(), b.category.trim(), b.price, b.emoji || '🍽️', b.barcode.trim(), b.ingredients.trim(), JSON.stringify(allergens), JSON.stringify(traces),
+        this.run(`UPDATE products SET name=?, category=?, price=?, icon=?, barcode=?, ingredients=?, allergens=?, traces=?, verified=?, verified_by=?, verified_at=?, active=?, stock=?, low_at=?, updated_at=? WHERE id=?`,
+          b.name.trim(), b.category.trim(), b.price, b.icon || 'serving-food', b.barcode.trim(), b.ingredients.trim(), JSON.stringify(allergens), JSON.stringify(traces),
           verified ? 1 : 0, verified ? (fresh ? s.name : old.verified_by) : null, verified ? (fresh ? t : old.verified_at) : null, b.active ? 1 : 0, stock, lowAt, t, b.id);
         const changes: Record<string, unknown> = {};
         if (old.price !== b.price) changes.fiyat = { once: old.price, sonra: b.price };
@@ -463,8 +463,8 @@ export class Store {
     const id = uid();
     const initial = b.trackStock ? Math.max(0, Math.round(b.initialStock || 0)) : null;
     tx(this.db, () => {
-      this.run(`INSERT INTO products(id, school_id, name, category, price, emoji, barcode, ingredients, allergens, traces, verified, verified_by, verified_at, source, stock, low_at, active, created_at, updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, id, sid, b.name.trim(), b.category.trim(), b.price, b.emoji || '🍽️', b.barcode.trim(), b.ingredients.trim(),
+      this.run(`INSERT INTO products(id, school_id, name, category, price, icon, barcode, ingredients, allergens, traces, verified, verified_by, verified_at, source, stock, low_at, active, created_at, updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, id, sid, b.name.trim(), b.category.trim(), b.price, b.icon || 'serving-food', b.barcode.trim(), b.ingredients.trim(),
         JSON.stringify(allergens), JSON.stringify(traces), b.verified ? 1 : 0, b.verified ? s.name : null, b.verified ? t : null, 'manuel', initial, lowAt, b.active ? 1 : 0, t, t);
       if (initial) this.run('INSERT INTO stock_movements VALUES(?,?,?,?,?,?,?,?,?,?)', uid(), sid, id, 'giris', initial, initial, null, s.name, 'İlk stok', t);
       this.audit(s, 'urun.ekle', 'urun', id, { urun: b.name, fiyat: b.price, alerjen: allergens.map(allergenLabel), eser: traces.map(allergenLabel), dogrulandi: b.verified, stok: initial ?? 'takip yok' }, sid);
@@ -493,8 +493,8 @@ export class Store {
   stockHistory(s: Session, schoolId?: string, productId?: string): StockMovement[] {
     this.need(s, ['admin', 'kantinci']);
     const sid = this.scope(s, schoolId);
-    return this.all(`SELECT m.*, p.name, p.emoji FROM stock_movements m JOIN products p ON p.id = m.product_id WHERE m.school_id = ? ${productId ? 'AND m.product_id = ?' : ''} ORDER BY m.at DESC LIMIT 150`, sid, ...(productId ? [productId] : []))
-      .map(r => ({ id: r.id, productId: r.product_id, productName: r.name, emoji: r.emoji, kind: r.kind as StockKind, delta: r.delta, after: r.after, actorName: r.actor_name, note: r.note, at: r.at }));
+    return this.all(`SELECT m.*, p.name, p.icon FROM stock_movements m JOIN products p ON p.id = m.product_id WHERE m.school_id = ? ${productId ? 'AND m.product_id = ?' : ''} ORDER BY m.at DESC LIMIT 150`, sid, ...(productId ? [productId] : []))
+      .map(r => ({ id: r.id, productId: r.product_id, productName: r.name, icon: r.icon, kind: r.kind as StockKind, delta: r.delta, after: r.after, actorName: r.actor_name, note: r.note, at: r.at }));
   }
 
   // ───────────────────────── Satış ─────────────────────────
@@ -509,7 +509,7 @@ export class Store {
     const hidden = hideCashStudent && r.method === 'nakit';
     const st = hidden ? null : this.one('SELECT first_name, last_name, number, class_name FROM students WHERE id = ?', r.student_id)!;
     const lines = this.all('SELECT * FROM sale_lines WHERE sale_id = ?', r.id).map((l): SaleLine => ({
-      productId: l.product_id, name: l.name, emoji: l.emoji, unitPrice: l.unit_price, qty: l.qty, flag: l.flag, reasons: json(l.reasons),
+      productId: l.product_id, name: l.name, icon: l.icon, unitPrice: l.unit_price, qty: l.qty, flag: l.flag, reasons: json(l.reasons),
     }));
     return {
       id: r.id, code: r.code, schoolId: r.school_id, studentId: hidden ? null : r.student_id,
@@ -545,7 +545,7 @@ export class Store {
       stockOf.set(productId, p!.stock);
       const prod = this.product(p!);
       const c = checkProduct(prod, allergies, blocked);
-      lines.push({ productId, name: prod.name, emoji: prod.emoji, unitPrice: prod.price, qty, flag: c.flag, reasons: c.reasons });
+      lines.push({ productId, name: prod.name, icon: prod.icon, unitPrice: prod.price, qty, flag: c.flag, reasons: c.reasons });
     }
     const of = (f: LineFlag) => lines.filter(l => l.flag === f);
     const name = `${st.first_name} ${st.last_name}`;
@@ -583,7 +583,7 @@ export class Store {
       this.run('INSERT INTO sales(id, code, school_id, student_id, cashier_id, cashier_name, total, method, at, day, override_reason) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
         id, code, sid, st.id, s.subjectId, s.name, total, method, at, dayOf(at), of('engel').length ? reason : null);
       for (const l of lines) {
-        this.run('INSERT INTO sale_lines VALUES(?,?,?,?,?,?,?,?,?)', uid(), id, l.productId, l.name, l.emoji, l.unitPrice, l.qty, l.flag, JSON.stringify(l.reasons));
+        this.run('INSERT INTO sale_lines VALUES(?,?,?,?,?,?,?,?,?)', uid(), id, l.productId, l.name, l.icon, l.unitPrice, l.qty, l.flag, JSON.stringify(l.reasons));
         const cur = stockOf.get(l.productId);
         if (cur !== null && cur !== undefined) {
           // Koşullu düşüm: iki kasa aynı anda son ürünü satamaz.
@@ -680,9 +680,9 @@ export class Store {
     for (const r of this.all<{ at: string }>(`SELECT at FROM sales WHERE school_id = ? AND day = ? AND status = 'tamam'`, sid, today)) {
       const h = hourly.find(x => x.hour === hourOf(r.at)); if (h) h.sales++;
     }
-    const top = this.all<{ name: string; emoji: string; qty: number }>(`SELECT l.name, l.emoji, SUM(l.qty) AS qty FROM sale_lines l JOIN sales s ON s.id = l.sale_id
-      WHERE s.school_id = ? AND s.day >= ? AND s.status = 'tamam' GROUP BY l.name, l.emoji ORDER BY qty DESC LIMIT 5`, sid, dayOf(new Date(Date.now() - 6 * 86400000)))
-      .map(x => ({ name: x.name, emoji: x.emoji, qty: x.qty }));
+    const top = this.all<{ name: string; icon: string; qty: number }>(`SELECT l.name, l.icon, SUM(l.qty) AS qty FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+      WHERE s.school_id = ? AND s.day >= ? AND s.status = 'tamam' GROUP BY l.name, l.icon ORDER BY qty DESC LIMIT 5`, sid, dayOf(new Date(Date.now() - 6 * 86400000)))
+      .map(x => ({ name: x.name, icon: x.icon, qty: x.qty }));
     const stu = this.one(`SELECT COUNT(*) AS n, SUM(form_completed_at IS NOT NULL) AS f,
       (SELECT COUNT(DISTINCT a.student_id) FROM student_allergies a JOIN students x ON x.id = a.student_id WHERE x.school_id = ?) AS al
       FROM students WHERE school_id = ? AND active = 1`, sid, sid)!;

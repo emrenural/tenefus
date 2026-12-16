@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, LogOut } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogOut, ProductIcon } from '../icons.tsx';
 import { tl, type Sale, type Session, type Student } from '../../shared/types.ts';
 import { get, logout } from '../api.ts';
 import { Link, navigate } from '../router.tsx';
@@ -37,7 +37,7 @@ export function StudentMe({ session }: { session: Session }) {
             <div className={`money ${show ? '' : 'hidden'}`} aria-live="polite">{show ? tl(m.balance) : '₺•••,••'}</div>
             <span className="small muted">Bugün harcadığım: {show ? tl(m.spentToday) : '•••'}</span>
           </div>
-          <p className="small" style={{ margin: 0 }}>🔒 Bakiyen yalnızca bu ekranda görünür. Kantin kasasında arkadaşların göremez; istersen kantinciye sessizce sorabilirsin.</p>
+          <p className="small" style={{ margin: 0 }}><Lock size={14} style={{ verticalAlign: -2 }} /> Bakiyen yalnızca bu ekranda görünür. Kantin kasasında arkadaşların göremez; istersen kantinciye sessizce sorabilirsin.</p>
         </section>
         <section className="card">
           <h2>Alerjilerim</h2>
@@ -47,11 +47,11 @@ export function StudentMe({ session }: { session: Session }) {
         <section className="card">
           <h2>Bugün aldıklarım</h2>
           {!m.today.length ? <Empty>Bugün henüz bir şey almadın.</Empty> :
-            <ul className="today-list">{m.today.flatMap(s => s.lines.map((l, i) => <li key={s.id + i}><span className="row"><span className="em">{l.emoji}</span>{l.qty > 1 && `${l.qty}× `}{l.name}</span><span className="small muted">{time(s.at)}</span></li>))}</ul>}
+            <ul className="today-list">{m.today.flatMap(s => s.lines.map((l, i) => <li key={s.id + i}><span className="row"><ProductIcon icon={l.icon} size={34} />{l.qty > 1 && `${l.qty}× `}{l.name}</span><span className="small muted">{time(s.at)}</span></li>))}</ul>}
         </section>
         <section className="card">
           <h2>Son alışverişler</h2>
-          <ul className="today-list">{m.recent.map(s => <li key={s.id}><span>{s.lines.map(l => l.emoji).join(' ')} <span className="small muted">{dateTime(s.at)}</span></span><span className="tnum">{s.method === 'nakit' && <span className="badge muted" style={{ marginRight: 6 }}>Nakit</span>}{show ? tl(s.total) : '•••'}</span></li>)}</ul>
+          <ul className="today-list">{m.recent.map(s => <li key={s.id}><span className="row" style={{ gap: 6 }}>{s.lines.map((l, i) => <ProductIcon key={i} icon={l.icon} size={28} />)} <span className="small muted">{dateTime(s.at)}</span></span><span className="tnum">{s.method === 'nakit' && <span className="badge muted" style={{ marginRight: 6 }}>Nakit</span>}{show ? tl(s.total) : '•••'}</span></li>)}</ul>
         </section>
       </div>}
     </main>

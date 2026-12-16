@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Accessibility, Check, HandHeart, Plus, ShieldCheck, Users, X } from 'lucide-react';
+import { Accessibility, Check, HandHeart, Plus, ShieldCheck, Users, X } from '../icons.tsx';
 import { tl, type Criteria, type Gender, type Program, type Session } from '../../shared/types.ts';
 import { get, send } from '../api.ts';
 import { toast } from '../toast.tsx';

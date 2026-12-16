@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardCheck, PackagePlus, PackageMinus, Search } from 'lucide-react';
+import { ClipboardCheck, PackagePlus, PackageMinus, Search, ProductIcon } from '../../icons.tsx';
 import { STOCK_LABELS, type Product, type StockMovement } from '../../../shared/types.ts';
 import { get, send } from '../../api.ts';
 import { toast } from '../../toast.tsx';
@@ -26,7 +26,7 @@ export function Stock({ ctx }: { ctx: Ctx }) {
   const refresh = () => { products.refresh(); moves.refresh(); };
 
   return <>
-    {low.length > 0 && <div className="warn-box"><b>{low.length} ürün azaldı ya da tükendi:</b> {low.map(p => `${p.emoji} ${p.name} (${p.stock})`).join(', ')}</div>}
+    {low.length > 0 && <div className="warn-box"><b>{low.length} ürün azaldı ya da tükendi:</b> {low.map(p => `${p.name} (${p.stock})`).join(', ')}</div>}
     <div className="toolbar">
       <div className="search"><Search size={18} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Ürün ara" aria-label="Ürün ara" /></div>
       <button className={`chip ${onlyLow ? 'on' : ''}`} onClick={() => setOnlyLow(x => !x)}>Yalnızca azalanlar</button>
@@ -36,7 +36,7 @@ export function Stock({ ctx }: { ctx: Ctx }) {
       <div className="table-wrap"><table>
         <thead><tr><th>Ürün</th><th className="num">Stok</th><th className="num">Uyarı eşiği</th><th /></tr></thead>
         <tbody>{rows.map(p => <tr key={p.id}>
-          <td><span style={{ fontSize: 22, marginRight: 8 }} aria-hidden>{p.emoji}</span><b>{p.name}</b><div className="small muted">{p.category}</div></td>
+          <td><span className="prod-cell"><ProductIcon icon={p.icon} size={40} /><span><b>{p.name}</b><div className="small muted">{p.category}</div></span></span></td>
           <td className="num"><span className={`stock-num ${p.stock === 0 ? 'zero' : p.stock! <= p.lowAt ? 'low' : ''}`}>{p.stock}</span>{p.stock === 0 && <div><span className="badge allergy">Tükendi</span></div>}</td>
           <td className="num muted">{p.lowAt}</td>
           <td className="num"><span className="row" style={{ justifyContent: 'flex-end' }}>
@@ -55,7 +55,7 @@ export function Stock({ ctx }: { ctx: Ctx }) {
           <thead><tr><th>Zaman</th><th>Ürün</th><th>Hareket</th><th className="num">Değişim</th><th className="num">Sonra</th><th>Kişi</th></tr></thead>
           <tbody>{moves.data.slice(0, 60).map(m => <tr key={m.id}>
             <td className="tnum small">{dateTime(m.at)}</td>
-            <td>{m.emoji} {m.productName}</td>
+            <td><span className="prod-cell"><ProductIcon icon={m.icon} size={28} />{m.productName}</span></td>
             <td><span className={`badge ${m.kind === 'fire' ? 'allergy' : m.kind === 'giris' ? 'ok' : m.kind === 'satis' ? 'muted' : ''}`}>{STOCK_LABELS[m.kind]}</span>{m.note && <div className="small muted">{m.note}</div>}</td>
             <td className={`num ${m.delta > 0 ? 'delta-pos' : m.delta < 0 ? 'delta-neg' : ''}`}>{m.delta > 0 ? '+' : ''}{m.delta}</td>
             <td className="num tnum">{m.after}</td>
@@ -75,7 +75,7 @@ function StockModal({ product, kind, onClose, onDone }: { product: Product; kind
   const n = Number(qty);
   const after = kind === 'giris' ? (product.stock ?? 0) + n : kind === 'fire' ? (product.stock ?? 0) - n : n;
   const save = () => act.run('s', () => send<Product>('/stock', { productId: product.id, kind, qty: n, note })).then(r => { if (r) { toast(`${product.name}: stok ${r.stock}`); onDone(); } });
-  return <Modal title={`${ui.title} · ${product.emoji} ${product.name}`} onClose={onClose}>
+  return <Modal title={`${ui.title} · ${product.name}`} onClose={onClose}>
     <p className="muted small" style={{ margin: 0 }}>{ui.hint} Şu an stokta <b>{product.stock}</b> adet.</p>
     <div className="form cols">
       <label>{ui.label}<input autoFocus value={qty} onChange={e => setQty(e.target.value.replace(/\D/g, ''))} inputMode="numeric" /></label>

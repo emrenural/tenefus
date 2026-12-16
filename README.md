@@ -4,7 +4,17 @@ Velilerin alerji ve kısıt bilgisini girdiği, kantincinin tabletten öğrenci 
 
 > İsim kesinleşince `src/shared/types.ts` içindeki `APP_NAME` ve `index.html` başlığını değiştirmek yeterli.
 
-## Çalıştırma
+## Tek tıkla açma
+
+1. [Node.js](https://nodejs.org) LTS kurun (22.19 ya da daha yeni).
+2. Klasördeki başlatıcıya çift tıklayın:
+   - **macOS:** `Teneffus-Mac.command` (ilk açılışta macOS uyarı verirse: sağ tık → **Aç**)
+   - **Windows:** `Teneffus-Windows.bat` (SmartScreen uyarısında: **Ek bilgi** → **Yine de çalıştır**)
+3. İlk açılışta paketler bir kez kurulur (internet gerekir). Sonra tarayıcı kendiliğinden `http://127.0.0.1:8790` adresini açar. Kapatmak için açılan terminal penceresini kapatın.
+
+Başlatıcı `scripts/baslat.mjs` dosyasını çalıştırır: paketler eksikse kurar, arayüz değiştiyse yeniden derler, sunucuyu açar. Zaten çalışıyorsa yalnızca tarayıcıyı açar.
+
+## Geliştirme
 
 ```bash
 pnpm install
@@ -12,6 +22,7 @@ pnpm dev          # arayüz http://127.0.0.1:5180  ·  API http://127.0.0.1:8790
 pnpm test         # sunucu kuralları testleri
 pnpm typecheck
 pnpm reset        # demo verisini sil (sonraki açılışta yeniden oluşur)
+pnpm icons        # scripts/icons.mjs: kullanılan Hugeicons simgelerini src/web/icons.gen.ts dosyasına çıkarır
 ```
 
 Node 22.19+ gerekir (yerleşik `node:sqlite`).
@@ -77,3 +88,10 @@ src/web/      React arayüz: karşılama, giriş, veli, öğrenci, bağışçı,
 ```
 
 Yol haritası: [docs/plan.md](docs/plan.md)
+
+## Görsel kaynaklar
+
+- **Simgeler:** [Hugeicons](https://hugeicons.com) ücretsiz seti (MIT), `@iconify-json/hugeicons` paketinden. Yalnızca kullanılan simgeler `pnpm icons` ile koda gömülür; çalışırken dış sunucuya istek gitmez. Yeni simge için `scripts/icons.mjs` içindeki `UI` ya da `FOOD` listesine ekleyip komutu çalıştırın.
+- **Avatarlar:** fotoğrafı olmayan öğrenciler için [DiceBear](https://www.dicebear.com) “Notionists” (Zoish, CC0 1.0), tarayıcıda üretilir.
+- **Yazı tipleri:** Bricolage Grotesque ve DM Sans (SIL OFL), `@fontsource-variable` paketlerinden yerel olarak.
+- **Tanıtım sayfası görselleri** (`public/landing/`) uygulamanın demo verisiyle alınmış gerçek ekran görüntüleridir.

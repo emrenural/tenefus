@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Ban, Banknote, Check, Delete, Eye, Minus, Plus, Search, ShieldExclamationPoint, Trash2, UserRound, Wallet, X } from 'lucide-react';
+import { Ban, Banknote, Check, Delete, Eye, Minus, Plus, Search, ShieldExclamationPoint, Trash2, UserRound, Wallet, X, ProductIcon } from '../../icons.tsx';
 import { checkProduct, FLAG_LABELS } from '../../../shared/allergy.ts';
 import { allergenLabel, dietLabel } from '../../../shared/allergens.ts';
 import { tl, type CashierStudent, type LineFlag, type PayMethod, type Product, type Sale } from '../../../shared/types.ts';
@@ -116,7 +116,7 @@ export function Cashier({ ctx }: { ctx: Ctx }) {
               {f && f.flag !== 'uygun' ? <span className="flag">{f.flag === 'uyari' ? <span className="badge warn">Dikkat</span> : f.flag === 'kisit' ? <span className="badge muted"><Ban size={12} /> Veli kısıtı</span> : <span className="badge allergy hayati">{f.flag === 'yasak' ? 'Satılamaz' : 'Alerji'}</span>}</span>
                 : out ? <span className="flag"><span className="badge muted">Tükendi</span></span>
                 : p.stock !== null && p.stock <= p.lowAt ? <span className="flag"><span className="badge warn">Son {p.stock}</span></span> : null}
-              <span className="emo" aria-hidden>{p.emoji}</span>
+              <ProductIcon icon={p.icon} size={52} className="emo" />
               <b>{p.name}</b>
               <span className="price">{tl(p.price)}</span>
               {f && f.flag !== 'uygun' && <span className="why">{f.reasons[0]}</span>}
@@ -140,7 +140,7 @@ export function Cashier({ ctx }: { ctx: Ctx }) {
           <ul className="lines">{cart.map(l => {
             const f = flagged.get(l.product.id)!;
             return <li key={l.product.id}>
-              <span><b>{l.product.emoji} {l.product.name}</b><br /><span className="small muted tnum">{tl(l.product.price)}</span></span>
+              <span className="line-name"><ProductIcon icon={l.product.icon} size={34} /><span><b>{l.product.name}</b><br /><span className="small muted tnum">{tl(l.product.price)}</span></span></span>
               <span className="stepper"><button aria-label="Azalt" onClick={() => setQty(l.product.id, -1)}><Minus size={16} /></button><span>{l.qty}</span><button aria-label="Arttır" onClick={() => setQty(l.product.id, 1)}><Plus size={16} /></button></span>
               <b className="tnum">{tl(l.product.price * l.qty)}</b>
               {f.flag !== 'uygun' && <span className={`reasons ${f.flag === 'uyari' ? 'warn-box' : 'allergy-box'}`} style={{ padding: '6px 10px' }}>{f.reasons.join(' · ')}</span>}

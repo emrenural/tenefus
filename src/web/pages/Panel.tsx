@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Boxes, Calculator, HandHeart, LayoutDashboard, LogOut, Mail, Package, ReceiptText, ScrollText, School, UserCog, UsersRound, type LucideIcon } from 'lucide-react';
+import { Boxes, Calculator, HandHeart, LayoutDashboard, LogOut, Mail, Package, ReceiptText, ScrollText, School, UserCog, UsersRound, type IconComponent as LucideIcon } from '../icons.tsx';
 import { ROLE_LABELS, type Role, type School as SchoolT, type Session } from '../../shared/types.ts';
 import { get, logout } from '../api.ts';
 import { Link, navigate } from '../router.tsx';

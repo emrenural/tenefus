@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CircleCheck, CircleX, Info, X } from 'lucide-react';
+import { CircleCheck, CircleX, Info, X } from './icons.tsx';
 
 export type ToastTone = 'ok' | 'err' | 'info';
 interface Item { id: number; text: string; tone: ToastTone }

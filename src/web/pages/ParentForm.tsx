@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Camera, ChevronLeft, Trash2 } from 'lucide-react';
+import { Ban, Camera, ChevronLeft, Trash2 } from '../icons.tsx';
 import { ALLERGENS, DIETS, SEVERITIES, type AllergenId, type Severity } from '../../shared/allergens.ts';
 import { CHANNEL_LABELS, DEFAULT_PREFS, NOTIFY_EVENTS, tl, type Allergy, type Channel, type NotifyPrefs, type Session, type Student } from '../../shared/types.ts';
 import { get, send } from '../api.ts';
@@ -106,7 +106,7 @@ export function ParentForm({ session, id }: { session: Session; id: string }) {
         <label className="check"><input type="checkbox" checked={limitOn} onChange={e => setLimitOn(e.target.checked)} /><span><strong>Günlük harcama limiti</strong><span className="hint">Bakiyeden günde en fazla bu kadar harcanabilir. Nakit alışverişi sınırlamaz.</span></span></label>
         {limitOn && <label className="field" style={{ maxWidth: 220 }}>Günlük limit (₺)<input value={limit} onChange={e => setLimit(e.target.value.replace(/[^\d,]/g, ''))} inputMode="decimal" /></label>}
         <fieldset style={{ marginTop: 10 }}><legend>Satılmasın istediğiniz kategoriler</legend>
-          <div className="pick-grid">{d.data!.categories.map(cat => <button type="button" key={cat} className="pick" aria-pressed={blocked.includes(cat)} onClick={() => setBlocked(b => b.includes(cat) ? b.filter(x => x !== cat) : [...b, cat])}>{blocked.includes(cat) ? '⛔ ' : ''}{cat}</button>)}</div>
+          <div className="pick-grid">{d.data!.categories.map(cat => <button type="button" key={cat} className="pick" aria-pressed={blocked.includes(cat)} onClick={() => setBlocked(b => b.includes(cat) ? b.filter(x => x !== cat) : [...b, cat])}>{blocked.includes(cat) && <Ban size={14} style={{ verticalAlign: -2, marginRight: 4 }} />}{cat}</button>)}</div>
           <span className="hint">ör. "Paketli" ya da "Tatlı" kapatılırsa kasada bu ürünler {s.firstName} için kilitlenir.</span>
         </fieldset>
       </section>
