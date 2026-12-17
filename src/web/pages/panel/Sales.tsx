@@ -31,7 +31,7 @@ export function Sales({ ctx }: { ctx: Ctx }) {
           <td>{s.studentId ? <><b>{s.studentName}</b><div className="small muted">{s.className} · {s.studentNumber}</div></> : <span className="muted small" title="Nakit alışverişte öğrenci kimliği yalnızca sistem yöneticisi, veli ve öğrenciye görünür"><Lock size={14} style={{ verticalAlign: -2 }} /> {s.studentName}</span>}</td>
           <td><span className="line-icons">{s.lines.map((l, i) => <ProductIcon key={i} icon={l.icon} size={26} />)}</span>{s.lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`).join(', ')}
             {s.overrideReason && <div className="small" style={{ color: 'var(--allergy-dark)' }}>Gerekçeli alerji satışı: “{s.overrideReason}”</div>}</td>
-          <td>{s.method === 'nakit' ? <span className="badge warn">Nakit</span> : <span className="badge">Bakiye</span>}</td>
+          <td>{s.method === 'nakit' ? <span className="badge warn">Nakit</span> : <span className="badge">Burs bakiyesi</span>}</td>
           <td className="small">{s.cashierName}</td>
           <td className="num"><b>{tl(s.total)}</b>{s.status === 'iade' && <div><span className="badge muted">İade</span></div>}</td>
           <td className="num">{canRefund(s) && <button className="btn ghost sm" onClick={() => setRefund(s)}><Undo2 size={14} /> İade</button>}</td>
@@ -46,7 +46,7 @@ function RefundModal({ sale, onClose, onDone }: { sale: Sale; onClose: () => voi
   const [restock, setRestock] = useState(true);
   const act = useAction();
   return <Modal title={`#${sale.code} iadesi`} onClose={onClose}>
-    <p className="muted" style={{ margin: 0 }}>{sale.studentName} · {tl(sale.total)}. {sale.method === 'nakit' ? 'Nakit ödeme öğrenciye elden iade edilir.' : 'Tutar öğrencinin bakiyesine geri yüklenir.'} İade kayda geçer.</p>
+    <p className="muted" style={{ margin: 0 }}>{sale.studentName} · {tl(sale.total)}. {sale.method === 'nakit' ? 'Nakit ödeme öğrenciye elden iade edilir.' : 'Tutar öğrencinin burs bakiyesine geri yüklenir.'} İade kayda geçer.</p>
     <label className="check"><input type="checkbox" checked={restock} onChange={e => setRestock(e.target.checked)} /><span><b>Ürün geri alındı, stoğa ekle</b><span className="hint" style={{ display: 'block' }}>Ürün tüketildiyse ya da bozulduysa işareti kaldırın.</span></span></label>
     <label className="field">Gerekçe<textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="ör. Yanlış ürün seçildi" /></label>
     <ErrorBox error={act.error} />

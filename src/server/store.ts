@@ -1,5 +1,4 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { randomBytes } from 'node:crypto';
 import { ALLERGEN_IDS, DIETS, allergenLabel, type AllergenId } from '../shared/allergens.ts';
 import { checkProduct } from '../shared/allergy.ts';
 import {
@@ -8,7 +7,7 @@ import {
   type NotifyPrefs, type Overview, type PayMethod, type Product, type Program, type Role, type Sale, type SaleLine, type School, type Session, type StaffUser,
   type StockKind, type StockMovement, type Student,
 } from '../shared/types.ts';
-import { dayOf, hashSecret, hourOf, nextCounter, now, openDb, tx, uid, verifySecret } from './db.ts';
+import { dayOf, hashSecret, hourOf, nextCounter, now, openDb, token, tx, uid, verifySecret } from './db.ts';
 import { seedIfEmpty } from './seed.ts';
 
 export class ApiError extends Error {
@@ -51,7 +50,7 @@ export class Store {
 
   // ───────────────────────── Oturum ─────────────────────────
   private newSession(body: Omit<Session, 'id' | 'csrfToken'>): Session {
-    const s: Session = { ...body, id: randomBytes(24).toString('base64url'), csrfToken: randomBytes(24).toString('base64url') };
+    const s: Session = { ...body, id: token(), csrfToken: token() };
     this.run('INSERT INTO sessions VALUES(?,?,?)', s.id, JSON.stringify(s), now());
     return s;
   }
@@ -143,7 +142,7 @@ export class Store {
     return {
       id: r.id, number: r.number, firstName: r.first_name, lastName: r.last_name, className: r.class_name,
       photo: r.photo, avatarSeed: r.avatar_seed, allergies: this.allergies(r.id), diets: json(r.diets), notes: r.notes,
-      blockedCategories: json(r.blocked_categories), formCompleted: !!r.form_completed_at,
+      blockedCategories: json(r.blocked_categories), formCompleted: !!r.form_completed_at, scholarship: !!r.scholarship,
     };
   }
   private fullView(r: Row, opts: { balance?: boolean } = {}): Student {
@@ -175,10 +174,10 @@ export class Store {
     const products = this.all('SELECT * FROM products WHERE school_id = ? AND active = 1 ORDER BY category, name', sid).map(p => this.product(p));
     const groups: Record<LineFlag, { name: string; icon: string; reasons: string[] }[]> = { uygun: [], uyari: [], engel: [], kisit: [], yasak: [] };
     for (const p of products) { const c = checkProduct(p, st.allergies, st.blockedCategories); groups[c.flag].push({ name: p.name, icon: p.icon, reasons: c.reasons }); }
-    const lastTopup = this.one<{ at: string }>(`SELECT at FROM ledger WHERE student_id = ? AND kind = 'yukleme' ORDER BY at DESC LIMIT 1`, id)?.at ?? null;
     const support = this.one<{ t: number }>(`SELECT COALESCE(SUM(amount),0) AS t FROM ledger WHERE student_id = ? AND kind = 'burs'`, id)!.t;
+    const lastBurs = this.one<{ at: string }>(`SELECT at FROM ledger WHERE student_id = ? AND kind = 'burs' ORDER BY at DESC LIMIT 1`, id)?.at ?? null;
     return {
-      student: st, groups, lastTopup, supportTotal: support,
+      student: st, groups, lastBurs, supportTotal: support,
       guardians: this.all<{ name: string; relation: string }>('SELECT u.name, g.relation FROM guardians g JOIN users u ON u.id = g.user_id WHERE g.student_id = ?', id).map(g => ({ name: g.name, relation: g.relation })),
     };
   }
@@ -205,6 +204,39 @@ export class Store {
     return this.studentProfile(s, id);
   }
 
+  /**
+   * Burs: kantinde harcanabilir bakiyesi olan tek öğrenci grubu burslulardır. Okul yönetimi (ve sistem yöneticisi)
+   * öğrenciyi burslu yapar ve bakiyesine burs yükler. Burs kaldırılırsa kalan bakiye "düzeltme" kaydıyla sıfırlanır.
+   * Veliler para yükleyemez; burslu olmayan öğrenciler kantinde yalnızca nakit öder.
+   */
+  setScholarship(s: Session, id: string, b: { active: boolean; amount?: number | null; note?: string }) {
+    this.need(s, ['admin', 'okul']);
+    const r = this.studentRow(id);
+    const sid = this.scope(s, r.school_id);
+    const amount = b.amount ?? 0;
+    const note = (b.note || '').trim().slice(0, 120) || 'Okul bursu';
+    if (b.active && amount && (!Number.isInteger(amount) || amount < 1000 || amount > 500000)) fail(400, 'TUTAR_GECERSIZ', 'Burs tutarı ₺10 ile ₺5.000 arasında olmalı.');
+    tx(this.db, () => {
+      if (b.active) {
+        if (!r.scholarship) {
+          this.run('UPDATE students SET scholarship = 1 WHERE id = ?', id);
+          this.audit(s, 'burs.ac', 'ogrenci', id, { numara: r.number }, sid);
+        }
+        if (amount) {
+          this.run('INSERT INTO ledger(id, student_id, kind, amount, actor_id, actor_name, note, at) VALUES(?,?,?,?,?,?,?,?)', uid(), id, 'burs', amount, s.subjectId, s.name, note, now());
+          this.audit(s, 'burs.yukle', 'ogrenci', id, { numara: r.number, tutar: amount, not: note }, sid);
+          this.notify(id, 'burs', `${r.first_name} için ${tl(amount)} burs yüklendi`, `${note}. Bu tutar yalnızca kantinde, ${r.first_name}'in kendi alışverişlerinde kullanılabilir.`);
+        }
+      } else if (r.scholarship) {
+        const left = this.balance(id);
+        this.run('UPDATE students SET scholarship = 0 WHERE id = ?', id);
+        if (left !== 0) this.run('INSERT INTO ledger(id, student_id, kind, amount, actor_id, actor_name, note, at) VALUES(?,?,?,?,?,?,?,?)', uid(), id, 'duzeltme', -left, s.subjectId, s.name, 'Burs sona erdi', now());
+        this.audit(s, 'burs.kapat', 'ogrenci', id, { numara: r.number, kalan: left }, sid);
+      }
+    });
+    return this.studentProfile(s, id);
+  }
+
   /** Kasada numara ile arama. Bakiye tutarı dönmez; bkz. cashierBalance. */
   cashierLookup(s: Session, number: string, schoolId?: string): CashierStudent {
     this.need(s, STAFF);
@@ -218,6 +250,7 @@ export class Store {
     this.need(s, ['admin', 'kantinci']);
     const r = this.studentRow(studentId);
     this.scope(s, r.school_id);
+    if (!r.scholarship) fail(409, 'BURS_YOK', 'Bu öğrencinin kantinde harcanabilir bakiyesi yok; yalnızca nakit öder.');
     this.audit(s, 'bakiye.goruntule', 'ogrenci', studentId, { numara: r.number }, r.school_id);
     return { balance: this.balance(studentId) };
   }
@@ -340,19 +373,6 @@ export class Store {
     return this.fullView(this.studentRow(studentId), { balance: true });
   }
 
-  /** DEMO: gerçek ödeme alınmaz. Gerçekte lisanslı bir ödeme kuruluşu üzerinden tahsil edilir. */
-  topup(s: Session, studentId: string, amount: number) {
-    this.need(s, ['veli']);
-    this.parentOf(s, studentId);
-    if (!Number.isInteger(amount) || amount < 1000 || amount > 200000) fail(400, 'TUTAR_GECERSIZ', 'Yükleme tutarı ₺10 ile ₺2.000 arasında olmalı.');
-    const r = this.studentRow(studentId);
-    tx(this.db, () => {
-      this.run('INSERT INTO ledger(id, student_id, kind, amount, actor_id, actor_name, note, at) VALUES(?,?,?,?,?,?,?,?)', uid(), studentId, 'yukleme', amount, s.subjectId, s.name, 'Demo ödeme — gerçek tahsilat yok', now());
-      this.audit(s, 'harclik.yukle', 'ogrenci', studentId, { tutar: amount }, r.school_id);
-    });
-    return { balance: this.balance(studentId) };
-  }
-
   // ───────────────────────── Bildirimler ─────────────────────────
   /**
    * Velilerin tercihine göre bildirim oluşturur. DEMO: e-posta/SMS/arama gönderilmez; veli uygulama içinde görür,
@@ -386,17 +406,17 @@ export class Store {
     this.need(s, ['admin']);
     const today = dayOf();
     let summaries = 0, idle = 0;
-    for (const st of this.all('SELECT id, first_name FROM students WHERE active = 1')) {
+    for (const st of this.all('SELECT id, first_name, scholarship FROM students WHERE active = 1')) {
       const sales = this.salesOf(st.id, today).filter(x => x.status === 'tamam');
       if (sales.length) {
         const items = sales.flatMap(x => x.lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`)).join(', ');
         const cash = sales.filter(x => x.method === 'nakit').reduce((t, x) => t + x.total, 0);
         this.notify(st.id, 'gun_sonu', `${st.first_name} bugün kantinden ${sales.length} alışveriş yaptı`,
-          `${items}. Bakiyeden ${tl(this.spentOn(st.id, today, 'bakiye'))}${cash ? `, nakit ${tl(cash)}` : ''}. Kalan bakiye ${tl(this.balance(st.id))}.`);
+          st.scholarship ? `${items}. Burs bakiyesinden ${tl(this.spentOn(st.id, today, 'bakiye'))}${cash ? `, nakit ${tl(cash)}` : ''}. Kalan burs bakiyesi ${tl(this.balance(st.id))}.` : `${items}. Nakit ${tl(cash)}.`);
         summaries++;
       } else {
         const last = this.one<{ at: string }>(`SELECT at FROM sales WHERE student_id = ? AND status = 'tamam' ORDER BY at DESC LIMIT 1`, st.id)?.at;
-        if (!last || last < daysAgo(4)) { this.notify(st.id, 'hareketsiz', `${st.first_name} birkaç gündür kantinden bir şey almadı`, 'Evden beslenme getiriyorsa sorun yok. Bakiyesini ve isteklerini konuşmak isteyebilirsiniz.'); idle++; }
+        if (!last || last < daysAgo(4)) { this.notify(st.id, 'hareketsiz', `${st.first_name} birkaç gündür kantinden bir şey almadı`, 'Evden beslenme getiriyorsa sorun yok. İsteklerini konuşmak isteyebilirsiniz.'); idle++; }
       }
     }
     this.audit(s, 'gun_sonu.calistir', 'sistem', today, { ozet: summaries, hareketsiz: idle }, null);
@@ -526,7 +546,8 @@ export class Store {
   checkout(s: Session, b: { schoolId?: string; studentId: string; items: { productId: string; qty: number }[]; method?: PayMethod; overrideReason?: string; acknowledgeWarnings?: boolean }): Sale {
     this.need(s, ['admin', 'kantinci']);
     const sid = this.scope(s, b.schoolId);
-    const method: PayMethod = b.method === 'nakit' ? 'nakit' : 'bakiye';
+    // Varsayılan nakit: kantinde bakiyeden yalnızca burslu öğrenci harcayabilir.
+    const method: PayMethod = b.method === 'bakiye' ? 'bakiye' : 'nakit';
     const st = this.studentRow(b.studentId);
     if (st.school_id !== sid) fail(403, 'YETKI_YOK', 'Öğrenci bu okulda kayıtlı değil.');
     if (!b.items.length) fail(400, 'SEPET_BOS', 'Sepet boş.');
@@ -568,13 +589,14 @@ export class Store {
     const total = lines.reduce((t, l) => t + l.unitPrice * l.qty, 0);
     const balanceBefore = this.balance(st.id);
     if (method === 'bakiye') {
+      if (!st.scholarship) fail(409, 'BURS_YOK', 'Bu öğrencinin kantinde harcanabilir bakiyesi yok; yalnızca nakit alınabilir.');
       // Tutarlar hata mesajında yer almaz; kantinci öğrenciye sessizce iletir.
       if (st.daily_limit !== null && this.spentOn(st.id, dayOf(), 'bakiye') + total > st.daily_limit) {
         this.audit(s, 'kisit.limit', 'ogrenci', st.id, { numara: st.number }, sid);
         this.notify(st.id, 'kisit', `${st.first_name} günlük limitine ulaştı`, 'Belirlediğiniz günlük harcama limiti nedeniyle bakiyeden alışveriş yapılamadı.');
         fail(409, 'GUNLUK_LIMIT', 'Velinin belirlediği günlük limit bu alışverişe izin vermiyor. Öğrenciye sessizce bildirin.');
       }
-      if (balanceBefore < total) fail(409, 'BAKIYE_YETERSIZ', 'Bakiye bu alışveriş için yeterli değil. Öğrenciye sessizce bildirin; nakit ödeyebilir ya da daha küçük bir seçim yapabilir.');
+      if (balanceBefore < total) fail(409, 'BAKIYE_YETERSIZ', 'Burs bakiyesi bu alışveriş için yeterli değil. Öğrenciye sessizce bildirin; nakit ödeyebilir ya da daha küçük bir seçim yapabilir.');
     }
 
     const id = uid(), at = now();
@@ -598,8 +620,9 @@ export class Store {
       const items = lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`).join(', ');
       if (of('engel').length) this.notify(st.id, 'alerji_gerekceli', `ACİL: ${st.first_name} alerjisi olan bir ürün aldı`, `${of('engel').map(l => l.name).join(', ')} — kantinci gerekçesi: “${reason}”.`);
       this.notify(st.id, 'anlik', `${st.first_name} kantinden alışveriş yaptı`, `${items} · ${tl(total)}${method === 'nakit' ? ' (nakit)' : ''}`);
-      if (method === 'nakit') this.notify(st.id, 'nakit', `${st.first_name} nakit ödeyerek alışveriş yaptı`, `${items} · ${tl(total)}. Bakiyeden düşülmedi.`);
-      else this.notify(st.id, 'dusuk_bakiye', `${st.first_name}'in bakiyesi azaldı`, `Kalan bakiye ${tl(balanceBefore - total)}.`, p => balanceBefore >= p.lowBalance && balanceBefore - total < p.lowBalance);
+      // Burslu olmayan öğrenci zaten hep nakit öder; "nakit" bildirimi yalnızca burs bakiyesi olan öğrenci nakit ödediğinde gider.
+      if (method === 'nakit' && st.scholarship) this.notify(st.id, 'nakit', `${st.first_name} nakit ödeyerek alışveriş yaptı`, `${items} · ${tl(total)}. Burs bakiyesinden düşülmedi.`);
+      else if (method === 'bakiye') this.notify(st.id, 'dusuk_bakiye', `${st.first_name}'in burs bakiyesi azaldı`, `Kalan burs bakiyesi ${tl(balanceBefore - total)}.`, p => balanceBefore >= p.lowBalance && balanceBefore - total < p.lowBalance);
     });
     return this.sale(this.one('SELECT * FROM sales WHERE id = ?', id)!);
   }
@@ -686,12 +709,12 @@ export class Store {
     const stu = this.one(`SELECT COUNT(*) AS n, SUM(form_completed_at IS NOT NULL) AS f,
       (SELECT COUNT(DISTINCT a.student_id) FROM student_allergies a JOIN students x ON x.id = a.student_id WHERE x.school_id = ?) AS al
       FROM students WHERE school_id = ? AND active = 1`, sid, sid)!;
-    const noTopup = this.matchStudents({ noTopupDays: 14 }, sid).length;
+    const scholarship = this.one<{ n: number }>('SELECT COUNT(*) AS n FROM students WHERE school_id = ? AND active = 1 AND scholarship = 1', sid)!.n;
     const pendingRequests = this.one<{ n: number }>(`SELECT COUNT(*) AS n FROM guardian_requests q JOIN students st ON st.id = q.student_id WHERE st.school_id = ? AND q.status = 'bekliyor'`, sid)!.n;
     const pendingPrograms = this.one<{ n: number }>(`SELECT COUNT(*) AS n FROM programs WHERE status = 'bekliyor' AND (school_id = ? OR (school_id IS NULL AND ? = 1))`, sid, s.role === 'admin' ? 1 : 0)!.n;
     return {
       money, today: { sales: t.n, students: t.st, flagged }, hourly, top,
-      students: { total: stu.n, formCompleted: stu.f ?? 0, withAllergy: stu.al, noTopup14: noTopup, pendingRequests },
+      students: { total: stu.n, formCompleted: stu.f ?? 0, withAllergy: stu.al, scholarship, pendingRequests },
       unverifiedProducts: this.one<{ n: number }>('SELECT COUNT(*) AS n FROM products WHERE school_id = ? AND active = 1 AND verified = 0', sid)!.n,
       lowStock: this.one<{ n: number }>('SELECT COUNT(*) AS n FROM products WHERE school_id = ? AND active = 1 AND stock IS NOT NULL AND stock <= low_at', sid)!.n,
       pendingPrograms: s.role === 'kantinci' ? 0 : pendingPrograms,
@@ -737,20 +760,20 @@ export class Store {
 
   // ───────────────────────── Destek / burs programları ─────────────────────────
   /**
-   * Kriterlere uyan öğrenciler; en çok ihtiyacı olan önce (en düşük bakiye, sonra en uzun süredir yükleme yok).
+   * Kriterlere uyan öğrenciler; en çok ihtiyacı olan önce (önce bursu olmayanlar ve en düşük bakiye, sonra en az kantin harcaması).
    * Kriterler VE ile birleşir. Boş kriter okulun tüm öğrencilerini kapsar.
    */
   matchStudents(c: Criteria, schoolId: string | null) {
     const rows = this.all(`SELECT s.*, (SELECT COALESCE(SUM(amount),0) FROM ledger l WHERE l.student_id = s.id) AS bal,
-        (SELECT MAX(at) FROM ledger l WHERE l.student_id = s.id AND l.kind = 'yukleme') AS last_topup
-      FROM students s WHERE s.active = 1 ${schoolId ? 'AND s.school_id = ?' : ''}`, ...(schoolId ? [schoolId] : []));
+        (SELECT COALESCE(SUM(total),0) FROM sales x WHERE x.student_id = s.id AND x.status = 'tamam' AND x.at >= ?) AS spent14
+      FROM students s WHERE s.active = 1 ${schoolId ? 'AND s.school_id = ?' : ''}`, daysAgo(14), ...(schoolId ? [schoolId] : []));
     const out = rows.filter(r => {
       if (c.gender && r.gender !== c.gender) return false;
       if (c.disability && !r.disability) return false;
       const age = ageOf(r.birth_date);
       if ((c.ageMin ?? null) !== null && (age === null || age < c.ageMin!)) return false;
       if ((c.ageMax ?? null) !== null && (age === null || age > c.ageMax!)) return false;
-      if (c.noTopupDays && r.last_topup && r.last_topup >= daysAgo(c.noTopupDays)) return false;
+      if (c.noScholarship && r.scholarship) return false;
       if ((c.balanceBelow ?? null) !== null && r.bal >= c.balanceBelow!) return false;
       if (c.lowSpendDays && (c.lowSpendMax ?? null) !== null) {
         const spent = this.one<{ t: number }>(`SELECT COALESCE(SUM(total),0) AS t FROM sales WHERE student_id = ? AND status = 'tamam' AND at >= ?`, r.id, daysAgo(c.lowSpendDays))!.t;
@@ -758,13 +781,13 @@ export class Store {
       }
       return true;
     });
-    return out.sort((a, b) => a.bal - b.bal || String(a.last_topup ?? '').localeCompare(String(b.last_topup ?? '')));
+    return out.sort((a, b) => a.scholarship - b.scholarship || a.bal - b.bal || a.spent14 - b.spent14);
   }
   private cleanCriteria(c: Criteria): Criteria {
     const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(max, Math.round(v)) : null);
     return {
       gender: c.gender === 'kiz' || c.gender === 'erkek' ? c.gender : null, disability: !!c.disability,
-      ageMin: n(c.ageMin, 25), ageMax: n(c.ageMax, 25), noTopupDays: n(c.noTopupDays, 365) || null,
+      ageMin: n(c.ageMin, 25), ageMax: n(c.ageMax, 25), noScholarship: !!c.noScholarship,
       lowSpendDays: n(c.lowSpendDays, 365) || null, lowSpendMax: n(c.lowSpendMax, 1000000), balanceBelow: n(c.balanceBelow, 1000000),
     };
   }
@@ -814,8 +837,8 @@ export class Store {
     return rows.map(r => this.programView(r, s));
   }
   /**
-   * Onay = dağıtım. Kriterlere uyan öğrencilere (en çok ihtiyacı olan önce) tutar bakiyeye "destek" olarak eklenir.
-   * Kasada harçlıktan ayırt edilemez; öğrenci damgalanmaz. Okul yönetimi yalnızca kendi okuluna yönelik programı onaylar.
+   * Onay = dağıtım. Kriterlere uyan öğrenciler (en çok ihtiyacı olan önce) burslu olur ve tutar burs bakiyelerine eklenir.
+   * Bağışçı kimlik görmez; kasada tutar gösterilmez. Okul yönetimi yalnızca kendi okuluna yönelik programı onaylar.
    */
   decideProgram(s: Session, id: string, approve: boolean, note = '') {
     this.need(s, ['admin', 'okul']);
@@ -830,8 +853,9 @@ export class Store {
     if (!picked.length) fail(409, 'ESLESME_YOK', 'Şu an kriterlere uyan öğrenci yok.');
     tx(this.db, () => {
       for (const st of picked) {
+        this.run('UPDATE students SET scholarship = 1 WHERE id = ?', st.id);
         this.run('INSERT INTO ledger(id, student_id, kind, amount, program_id, actor_id, actor_name, note, at) VALUES(?,?,?,?,?,?,?,?,?)', uid(), st.id, 'burs', r.amount, id, s.subjectId, 'Destek programı', r.title, now());
-        this.notify(st.id, 'burs', `${st.first_name} için ${tl(r.amount)} destek yüklendi`, `${r.title}${r.message ? ` — “${r.message}”` : ''}. Bu tutar kasada normal bakiye gibi görünür.`);
+        this.notify(st.id, 'burs', `${st.first_name} için ${tl(r.amount)} burs yüklendi`, `${r.title}${r.message ? ` — “${r.message}”` : ''}. Bu tutar yalnızca kantinde, ${st.first_name}'in kendi alışverişlerinde kullanılabilir.`);
       }
       this.run(`UPDATE programs SET status = 'dagitildi', decided_by = ?, decided_at = ?, distributed_count = ?, distributed_total = ? WHERE id = ?`, s.name, now(), picked.length, picked.length * r.amount, id);
       this.audit(s, 'destek.dagit', 'program', id, { baslik: r.title, ogrenci: picked.length, toplam: picked.length * r.amount }, r.school_id);
@@ -843,15 +867,15 @@ export class Store {
     const admin = this.one('SELECT * FROM users WHERE role = ?', 'admin');
     if (!donor || !admin) return;
     const as = (u: Row): Session => ({ id: '-', kind: 'user', role: u.role, name: u.name, subjectId: u.id, schoolId: u.school_id, csrfToken: '-' });
-    const p1 = this.createProgram(as(donor), { title: 'Kış dayanışması', message: 'Sıcak bir çorba, bir tost bizden.', schoolId: 'cinar', criteria: { noTopupDays: 14 }, amount: 10000, maxStudents: 10 });
+    const p1 = this.createProgram(as(donor), { title: 'Kış dayanışması', message: 'Sıcak bir çorba, bir tost bizden.', schoolId: 'cinar', criteria: { noScholarship: true, lowSpendDays: 14, lowSpendMax: 15000 }, amount: 10000, maxStudents: 6 });
     this.decideProgram(as(admin), p1.id, true);
     this.createProgram(as(donor), { title: 'Kız öğrencilere beslenme desteği', message: '', schoolId: 'lale', criteria: { gender: 'kiz', balanceBelow: 5000 }, amount: 15000, maxStudents: 20 });
     // Örnek veli bildirimleri (demo zilinde boş görünmesin diye; dünden).
     const yday = daysAgo(1);
     for (const n of [
       { num: '1001', school: 'cinar', event: 'alerji_engel', title: 'Elif için kantinde alerji uyarısı', body: 'Fıstık ezmeli sandviç satın alınmak istendi; yer fıstığı içeriyor (hayati). Kasa satışı durdurdu.' },
-      { num: '1001', school: 'cinar', event: 'gun_sonu', title: 'Elif dün kantinden 2 alışveriş yaptı', body: 'Kaşarlı tost, Ayran, Elma. Bakiyeden ₺70,00. Kalan bakiye ₺420,00.' },
-      { num: '1003', school: 'cinar', event: 'nakit', title: 'Nehir nakit ödeyerek alışveriş yaptı', body: 'Simit, Ayran · ₺35,00. Bakiyeden düşülmedi.' },
+      { num: '1001', school: 'cinar', event: 'gun_sonu', title: 'Elif dün kantinden 2 alışveriş yaptı', body: 'Kaşarlı tost, Ayran, Elma. Burs bakiyesinden ₺70,00.' },
+      { num: '1003', school: 'cinar', event: 'gun_sonu', title: 'Nehir dün kantinden 1 alışveriş yaptı', body: 'Simit, Ayran. Nakit ₺35,00.' },
     ]) {
       const st = this.one<{ id: string }>('SELECT id FROM students WHERE school_id = ? AND number = ?', n.school, n.num);
       for (const g of st ? this.all<{ user_id: string }>('SELECT user_id FROM guardians WHERE student_id = ?', st.id) : []) {

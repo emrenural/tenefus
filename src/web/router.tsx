@@ -1,19 +1,38 @@
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
 const EVENT = 'kantin:navigate';
+/**
+ * Tek dosyalık sürümde (çift tıklayıp açılan HTML) adres çubuğunda sunucu yolu yoktur;
+ * yönlendirme `#/panel` gibi adresin # kısmıyla yapılır.
+ */
+export const HASH = import.meta.env.MODE === 'static' || location.protocol === 'file:';
+
+function current() {
+  if (!HASH) return { path: location.pathname, search: location.search };
+  const h = location.hash.replace(/^#/, '') || '/';
+  const q = h.indexOf('?');
+  return q < 0 ? { path: h, search: '' } : { path: h.slice(0, q) || '/', search: h.slice(q) };
+}
+export const hrefOf = (to: string) => (HASH ? `#${to}` : to);
+/** Sayfa yenilemeden adresi değiştirir (geçmişe kayıt eklemeden). */
+export function replaceUrl(to: string) { history.replaceState(null, '', hrefOf(to)); }
+/** Adresteki sorgu parametreleri (`?rol=veli`). */
+export const searchParams = () => new URLSearchParams(current().search);
+
 export function navigate(to: string, replace = false) {
-  if (replace) history.replaceState(null, '', to); else history.pushState(null, '', to);
+  if (replace) history.replaceState(null, '', hrefOf(to)); else history.pushState(null, '', hrefOf(to));
   window.dispatchEvent(new Event(EVENT));
   window.scrollTo(0, 0);
 }
 
 export function usePath() {
-  const [path, setPath] = useState(location.pathname);
+  const [path, setPath] = useState(() => current().path);
   useEffect(() => {
-    const update = () => setPath(location.pathname);
+    const update = () => setPath(current().path);
     window.addEventListener('popstate', update);
+    window.addEventListener('hashchange', update);
     window.addEventListener(EVENT, update);
-    return () => { window.removeEventListener('popstate', update); window.removeEventListener(EVENT, update); };
+    return () => { window.removeEventListener('popstate', update); window.removeEventListener('hashchange', update); window.removeEventListener(EVENT, update); };
   }, []);
   return path;
 }
@@ -37,5 +56,5 @@ export function Link({ to, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorEl
     e.preventDefault();
     navigate(to);
   };
-  return <a href={to} onClick={handle} {...rest} />;
+  return <a href={hrefOf(to)} onClick={handle} {...rest} />;
 }

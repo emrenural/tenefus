@@ -31,13 +31,15 @@ export interface CashierStudent {
   photo: string | null; avatarSeed: string;
   allergies: Allergy[]; diets: string[]; notes: string; blockedCategories: string[];
   formCompleted: boolean;
+  /** Burslu öğrencinin kantinde harcanabilir bakiyesi vardır; diğerleri yalnızca nakit öder. Tutar burada yoktur. */
+  scholarship: boolean;
 }
 
 export interface Student extends CashierStudent {
   schoolId: string; schoolName: string;
   emergencyName: string; emergencyPhone: string;
   formCompletedAt: string | null; pinSet: boolean;
-  /** Veli kuralı: bakiyeden günlük en fazla harcama (kuruş). null = sınırsız */
+  /** Veli kuralı: burs bakiyesinden günlük en fazla harcama (kuruş). null = sınırsız */
   dailyLimit: number | null;
   gender: Gender | null; birthDate: string | null; disability: boolean;
   balance?: number;
@@ -64,8 +66,9 @@ export interface Sale {
   cashierName: string; total: number; at: string; status: 'tamam' | 'iade'; overrideReason: string | null; method: PayMethod; lines: SaleLine[];
 }
 
-export type LedgerKind = 'yukleme' | 'satis' | 'iade' | 'duzeltme' | 'burs';
-export const LEDGER_LABELS: Record<LedgerKind, string> = { yukleme: 'Harçlık yükleme', satis: 'Kantin alışverişi', iade: 'İade', duzeltme: 'Düzeltme', burs: 'Destek / burs' };
+/** Bakiyeye yalnızca burs girer (okul bursu ya da onaylı destek programı). Veli para yüklemez. */
+export type LedgerKind = 'satis' | 'iade' | 'duzeltme' | 'burs';
+export const LEDGER_LABELS: Record<LedgerKind, string> = { satis: 'Kantin alışverişi', iade: 'İade', duzeltme: 'Düzeltme', burs: 'Burs / destek' };
 export interface LedgerEntry { id: string; kind: LedgerKind; amount: number; saleId: string | null; actorName: string; note: string; at: string }
 
 export interface AuditEntry { id: number; at: string; actorName: string; role: string; schoolId: string | null; action: string; entity: string; entityId: string; detail: Record<string, unknown> }
@@ -78,12 +81,12 @@ export const CHANNEL_LABELS: Record<Channel, string> = { eposta: 'E-posta', sms:
 export const NOTIFY_EVENTS = [
   { id: 'gun_sonu', label: 'Gün sonu alışveriş özeti', hint: 'Her gün okul bitiminde', channels: ['eposta', 'sms'] },
   { id: 'anlik', label: 'Her alışverişte', hint: 'Alışveriş yapıldığı anda', channels: ['eposta', 'sms'] },
-  { id: 'dusuk_bakiye', label: 'Bakiye azaldığında', hint: 'Belirlediğiniz tutarın altına inince', channels: ['eposta', 'sms'] },
+  { id: 'dusuk_bakiye', label: 'Burs bakiyesi azaldığında', hint: 'Yalnızca burslu öğrenciler; belirlediğiniz tutarın altına inince', channels: ['eposta', 'sms'] },
   { id: 'alerji_engel', label: 'Alerjen içeren ürün almaya çalıştığında', hint: 'Kasa ürünü durdurdu', channels: ['eposta', 'sms', 'arama'] },
   { id: 'alerji_gerekceli', label: 'Ciddi alerjiye rağmen gerekçeli satış yapıldığında', hint: 'Acil durum', channels: ['eposta', 'sms', 'arama'] },
-  { id: 'kisit', label: 'Kısıtınız ya da günlük limit nedeniyle alışveriş yapamadığında', hint: '', channels: ['eposta', 'sms'] },
-  { id: 'nakit', label: 'Nakit ödeyerek alışveriş yaptığında', hint: '', channels: ['eposta', 'sms'] },
-  { id: 'burs', label: 'Destek ya da burs yüklendiğinde', hint: '', channels: ['eposta', 'sms'] },
+  { id: 'kisit', label: 'Kısıtınız ya da burs günlük limiti nedeniyle alışveriş yapamadığında', hint: '', channels: ['eposta', 'sms'] },
+  { id: 'nakit', label: 'Burslu öğrenci nakit ödediğinde', hint: 'Burs bakiyesi varken nakit ödenirse', channels: ['eposta', 'sms'] },
+  { id: 'burs', label: 'Burs yüklendiğinde', hint: 'Okul bursu ya da onaylı destek programı', channels: ['eposta', 'sms'] },
   { id: 'hareketsiz', label: '3 okul günü boyunca kantinden hiçbir şey almadığında', hint: 'Yemek yiyip yemediğini merak ediyorsanız', channels: ['eposta', 'sms'] },
 ] as const satisfies readonly { id: string; label: string; hint: string; channels: readonly Channel[] }[];
 export type NotifyEvent = (typeof NOTIFY_EVENTS)[number]['id'];
@@ -99,8 +102,8 @@ export interface Criteria {
   gender?: Gender | null;
   disability?: boolean;
   ageMin?: number | null; ageMax?: number | null;
-  /** Son N günde harçlık yüklenmemiş (hiç yüklenmemiş olanlar dahil) */
-  noTopupDays?: number | null;
+  /** Yalnızca henüz bursu olmayan öğrenciler */
+  noScholarship?: boolean;
   /** Son `lowSpendDays` günde toplam harcaması `lowSpendMax` kuruşun altında */
   lowSpendDays?: number | null; lowSpendMax?: number | null;
   /** Şu anki bakiyesi bu tutarın altında */
@@ -121,7 +124,7 @@ export interface Overview {
   today: { sales: number; students: number; flagged: number };
   hourly: { hour: number; sales: number }[];
   top: { name: string; icon: string; qty: number }[];
-  students: { total: number; formCompleted: number; withAllergy: number; noTopup14: number; pendingRequests: number };
+  students: { total: number; formCompleted: number; withAllergy: number; scholarship: number; pendingRequests: number };
   unverifiedProducts: number; lowStock: number; pendingPrograms: number;
 }
 

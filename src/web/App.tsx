@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '../shared/types.ts';
 import { loadSession, onSession } from './api.ts';
-import { match, navigate, usePath } from './router.tsx';
+import { Link, match, navigate, usePath } from './router.tsx';
 import { Toaster } from './toast.tsx';
 import { Loading } from './ui.tsx';
 import { Home } from './pages/Home.tsx';
@@ -38,6 +38,6 @@ export function App() {
   else if (path === '/ogrenci') page = <StudentMe session={session!} />;
   else if (path === '/bagis') page = <DonorHome session={session!} />;
   else if (path === '/panel' || (m = match('/panel/:section', path))) page = <Panel session={session!} section={m?.section || ''} />;
-  else page = <div className="page narrow"><h1>Sayfa bulunamadı</h1><a href="/">Ana sayfaya dön</a></div>;
+  else page = <div className="page narrow"><h1>Sayfa bulunamadı</h1><Link to="/">Ana sayfaya dön</Link></div>;
   return <>{page}<Toaster /></>;
 }

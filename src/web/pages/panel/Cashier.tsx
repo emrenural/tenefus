@@ -13,7 +13,8 @@ const maxQty = (p: Product) => Math.min(20, p.stock ?? 20);
 
 /**
  * Kantin kasası (tablet). Akış: numara → öğrenci kartı (fotoğraf + alerji) → ürün seç → anında kontrol → satış.
- * Bakiye tutarı ekranda durmaz; öğrenci sorarsa kantinci kısa süreliğine açar (kayda geçer).
+ * Ödeme nakittir. Yalnızca burslu öğrencide "Burs bakiyesinden" seçeneği çıkar; bakiye tutarı ekranda durmaz,
+ * öğrenci sorarsa kantinci kısa süreliğine açar (kayda geçer).
  */
 export function Cashier({ ctx }: { ctx: Ctx }) {
   const products = useLoad(() => get<Product[]>(`/products?${ctx.q}`), [ctx.schoolId]);
@@ -26,19 +27,19 @@ export function Cashier({ ctx }: { ctx: Ctx }) {
   const [reason, setReason] = useState('');
   const [done, setDone] = useState<Sale | null>(null);
   const [notEnough, setNotEnough] = useState(false);
-  const [method, setMethod] = useState<PayMethod>('bakiye');
+  const [method, setMethod] = useState<PayMethod>('nakit');
   const lookup = useAction();
   const sale = useAction();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const reset = () => { setMethod('bakiye'); setStudent(null); setCart([]); setNumber(''); setAck(false); setReason(''); setDone(null); setNotEnough(false); sale.setError(null); lookup.setError(null); setTimeout(() => inputRef.current?.focus(), 0); };
+  const reset = () => { setMethod('nakit'); setStudent(null); setCart([]); setNumber(''); setAck(false); setReason(''); setDone(null); setNotEnough(false); sale.setError(null); lookup.setError(null); setTimeout(() => inputRef.current?.focus(), 0); };
   useEffect(() => { if (!done) return; const t = setTimeout(reset, 6000); return () => clearTimeout(t); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const find = (e?: FormEvent) => {
     e?.preventDefault();
     if (!number.trim()) return;
     lookup.run('lookup', () => get<CashierStudent>(`/cashier/lookup?${ctx.q}&number=${encodeURIComponent(number.trim())}`)).then(s => {
-      if (s) { setMethod('bakiye'); setStudent(s); setCart([]); setAck(false); setReason(''); setDone(null); setNotEnough(false); sale.setError(null); }
+      if (s) { setMethod('nakit'); setStudent(s); setCart([]); setAck(false); setReason(''); setDone(null); setNotEnough(false); sale.setError(null); }
     });
   };
 
@@ -147,11 +148,11 @@ export function Cashier({ ctx }: { ctx: Ctx }) {
             </li>;
           })}</ul>
           <div className="total"><span className="muted">{cart.reduce((n, l) => n + l.qty, 0)} ürün</span><strong>{tl(total)}</strong></div>
-          <div className="seg" role="group" aria-label="Ödeme yöntemi" style={{ marginBottom: 0 }}>
-            <button aria-pressed={method === 'bakiye'} onClick={() => { setMethod('bakiye'); setNotEnough(false); }}><Wallet size={16} style={{ verticalAlign: -3 }} /> Bakiyeden</button>
+          {student?.scholarship ? <div className="seg" role="group" aria-label="Ödeme yöntemi" style={{ marginBottom: 0 }}>
             <button aria-pressed={method === 'nakit'} onClick={() => { setMethod('nakit'); setNotEnough(false); }}><Banknote size={16} style={{ verticalAlign: -3 }} /> Nakit</button>
-          </div>
-          {method === 'nakit' && <p className="hint" style={{ margin: 0 }}>Nakit alındı; bakiyeden düşülmez. Alerji kontrolü ve veli bilgilendirmesi aynen uygulanır. Satış listenizde öğrencinin kimliği gizli görünür.</p>}
+            <button aria-pressed={method === 'bakiye'} onClick={() => { setMethod('bakiye'); setNotEnough(false); }}><Wallet size={16} style={{ verticalAlign: -3 }} /> Burs bakiyesinden</button>
+          </div> : <p className="hint" style={{ margin: 0 }}><Banknote size={14} style={{ verticalAlign: -2 }} /> Ödeme nakit. Alerji kontrolü ve veli bilgilendirmesi aynen uygulanır.</p>}
+          {student?.scholarship && method === 'nakit' && <p className="hint" style={{ margin: 0 }}>Nakit alındı; burs bakiyesinden düşülmez. Satış listenizde öğrencinin kimliği gizli görünür.</p>}
 
           {hasBlock && <div className="allergy-box">
             <b><ShieldExclamationPoint size={18} style={{ verticalAlign: -3 }} /> Ciddi alerji riski</b>
@@ -159,10 +160,10 @@ export function Cashier({ ctx }: { ctx: Ctx }) {
             <textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="ör. Veli bugün telefonla izin verdi" style={{ minHeight: 60 }} />
           </div>}
           {hasWarn && <label className="check warn-box" style={{ padding: '8px 12px' }}><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /><span><b>Uyarıları öğrenciyle konuştum.</b><span className="hint" style={{ display: 'block' }}>Eser miktar ya da doğrulanmamış içerik.</span></span></label>}
-          {notEnough && <div className="notice small" role="status"><b>Bakiye bu sepet için yetmiyor.</b> Öğrenciye sessizce söyleyin; nakit ödeyebilir ya da daha küçük bir seçim yapabilir. Tutarı yüksek sesle söylemeyin.
+          {notEnough && <div className="notice small" role="status"><b>Burs bakiyesi bu sepet için yetmiyor.</b> Öğrenciye sessizce söyleyin; nakit ödeyebilir ya da daha küçük bir seçim yapabilir. Tutarı yüksek sesle söylemeyin.
             <button className="btn soft sm" style={{ marginTop: 6 }} onClick={() => { setMethod('nakit'); setNotEnough(false); }}><Banknote size={14} /> Nakit öde</button></div>}
           <ErrorBox error={sale.error} />
-          <button className="btn primary block lg" disabled={!canPay || sale.busy} onClick={pay}>{sale.busy ? 'İşleniyor…' : `${method === 'nakit' ? 'Nakit al' : 'Bakiyeden öde'} · ${tl(total)}`}</button>
+          <button className="btn primary block lg" disabled={!canPay || sale.busy} onClick={pay}>{sale.busy ? 'İşleniyor…' : `${method === 'nakit' ? 'Nakit al' : 'Burs bakiyesinden öde'} · ${tl(total)}`}</button>
         </>}
       </div>
     </aside>
@@ -187,7 +188,7 @@ function WhoCard({ student, onClear }: { student: CashierStudent; onClear: () =>
         {!student.formCompleted && <p className="warn-box small" style={{ marginTop: 8, marginBottom: 0 }}>Veli dönem başı formunu doldurmadı; alerji bilgisi eksik olabilir.</p>}
       </div>
     </div>
-    <BalancePeek studentId={student.id} />
+    {student.scholarship && <BalancePeek studentId={student.id} />}
   </div>;
 }
 
@@ -198,7 +199,7 @@ function BalancePeek({ studentId }: { studentId: string }) {
   useEffect(() => { setVal(null); }, [studentId]);
   useEffect(() => { if (val === null) return; const t = setTimeout(() => setVal(null), 6000); return () => clearTimeout(t); }, [val]);
   return <div className="balance-peek" style={{ marginTop: 14 }}>
-    <span className="small muted">Bakiye gizli. Öğrenci sorarsa gösterin.</span>
+    <span className="small muted">Burslu öğrenci. Bakiye gizli; öğrenci sorarsa gösterin.</span>
     <span className="row">
       <span className={`val tnum ${val !== null ? 'show' : ''}`} aria-live="polite">{val !== null ? tl(val) : '₺000,00'}</span>
       <button className="btn soft sm" disabled={act.busy || val !== null} onClick={() => act.run('peek', () => send<{ balance: number }>(`/cashier/students/${studentId}/balance`)).then(r => r && setVal(r.balance))}><Eye size={16} /> Göster</button>

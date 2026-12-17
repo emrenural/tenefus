@@ -18,9 +18,9 @@ export function criteriaChips(c: Criteria): string[] {
   if (c.gender) out.push(c.gender === 'kiz' ? 'Kız öğrenciler' : 'Erkek öğrenciler');
   if (c.disability) out.push('Engelli öğrenciler');
   if (c.ageMin != null || c.ageMax != null) out.push(c.ageMin != null && c.ageMax != null ? `${c.ageMin}–${c.ageMax} yaş` : c.ageMin != null ? `${c.ageMin} yaş ve üstü` : `${c.ageMax} yaş ve altı`);
-  if (c.noTopupDays) out.push(`${c.noTopupDays} gündür harçlık yüklenmemiş`);
+  if (c.noScholarship) out.push('Henüz bursu olmayanlar');
   if (c.lowSpendDays && c.lowSpendMax != null) out.push(`Son ${c.lowSpendDays} günde ${tl(c.lowSpendMax)} altı harcama`);
-  if (c.balanceBelow != null) out.push(`Bakiyesi ${tl(c.balanceBelow)} altında`);
+  if (c.balanceBelow != null) out.push(`Burs bakiyesi ${tl(c.balanceBelow)} altında`);
   return out.length ? out : ['Tüm öğrenciler'];
 }
 
@@ -31,11 +31,11 @@ const lira = (v: string) => (v.trim() === '' ? null : Math.round(Number(v.replac
 export function ProgramForm({ session, fixedSchoolId, onClose, onDone }: { session: Session; fixedSchoolId?: string; onClose: () => void; onDone: () => void }) {
   const schools = useLoad(() => get<{ id: string; name: string; city: string }[]>('/public/schools'), []);
   const [f, setF] = useState({ title: '', message: '', schoolId: fixedSchoolId ?? '', amount: '100', maxStudents: '10' });
-  const [c, setC] = useState({ gender: '' as Gender | '', disability: false, ageMin: '', ageMax: '', noTopupDays: '', lowSpendDays: '', lowSpendMax: '', balanceBelow: '' });
+  const [c, setC] = useState({ gender: '' as Gender | '', disability: false, ageMin: '', ageMax: '', noScholarship: false, lowSpendDays: '', lowSpendMax: '', balanceBelow: '' });
   const [count, setCount] = useState<number | null | undefined>(undefined);
   const act = useAction();
   const criteria: Criteria = {
-    gender: c.gender || null, disability: c.disability, ageMin: num(c.ageMin), ageMax: num(c.ageMax), noTopupDays: num(c.noTopupDays),
+    gender: c.gender || null, disability: c.disability, ageMin: num(c.ageMin), ageMax: num(c.ageMax), noScholarship: c.noScholarship,
     lowSpendDays: num(c.lowSpendDays), lowSpendMax: c.lowSpendDays ? lira(c.lowSpendMax || '0') : null, balanceBelow: lira(c.balanceBelow),
   };
   const key = JSON.stringify([criteria, f.schoolId]);
@@ -49,9 +49,9 @@ export function ProgramForm({ session, fixedSchoolId, onClose, onDone }: { sessi
     .then(r => { if (r) { toast(session.role === 'bagisci' ? 'Program oluşturuldu; okul onayından sonra dağıtılır' : 'Program oluşturuldu'); onDone(); } });
 
   const presets: { label: string; apply: () => void }[] = [
-    { label: 'Uzun süredir harçlık alamayanlar', apply: () => setC({ ...c, noTopupDays: '21' }) },
+    { label: 'Henüz bursu olmayanlar', apply: () => setC({ ...c, noScholarship: true }) },
     { label: 'Kantinden az alışveriş yapabilenler', apply: () => setC({ ...c, lowSpendDays: '14', lowSpendMax: '30' }) },
-    { label: 'Bakiyesi ₺20 altında', apply: () => setC({ ...c, balanceBelow: '20' }) },
+    { label: 'Burs bakiyesi ₺20 altında', apply: () => setC({ ...c, balanceBelow: '20' }) },
     { label: 'Engelli öğrenciler', apply: () => setC({ ...c, disability: true }) },
   ];
 
@@ -69,8 +69,8 @@ export function ProgramForm({ session, fixedSchoolId, onClose, onDone }: { sessi
         <label className="check"><input type="checkbox" checked={c.disability} onChange={e => setC({ ...c, disability: e.target.checked })} /><span><b>Yalnızca engelli öğrenciler</b></span></label>
         <label>En küçük yaş<input value={c.ageMin} onChange={e => setC({ ...c, ageMin: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="—" /></label>
         <label>En büyük yaş<input value={c.ageMax} onChange={e => setC({ ...c, ageMax: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="—" /></label>
-        <label>Kaç gündür harçlık yüklenmemiş<input value={c.noTopupDays} onChange={e => setC({ ...c, noTopupDays: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="ör. 14" /></label>
-        <label>Bakiyesi şu tutarın altında (₺)<input value={c.balanceBelow} onChange={e => setC({ ...c, balanceBelow: e.target.value.replace(/[^\d,]/g, '') })} inputMode="decimal" placeholder="ör. 20" /></label>
+        <label className="check"><input type="checkbox" checked={c.noScholarship} onChange={e => setC({ ...c, noScholarship: e.target.checked })} /><span><b>Yalnızca henüz bursu olmayanlar</b></span></label>
+        <label>Burs bakiyesi şu tutarın altında (₺)<input value={c.balanceBelow} onChange={e => setC({ ...c, balanceBelow: e.target.value.replace(/[^\d,]/g, '') })} inputMode="decimal" placeholder="ör. 20" /></label>
         <label>Son … günde<input value={c.lowSpendDays} onChange={e => setC({ ...c, lowSpendDays: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="ör. 14" /></label>
         <label>… ₺ altında kantin harcaması<input value={c.lowSpendMax} onChange={e => setC({ ...c, lowSpendMax: e.target.value.replace(/[^\d,]/g, '') })} inputMode="decimal" placeholder="ör. 30" disabled={!c.lowSpendDays} /></label>
       </div>
@@ -85,7 +85,7 @@ export function ProgramForm({ session, fixedSchoolId, onClose, onDone }: { sessi
         ? <span><strong>3'ten az</strong><br /><span className="small muted">Çok küçük gruplarda kimlik tahmin edilebileceği için sayı gösterilmez.</span></span>
         : <span><strong>{count}</strong> öğrenci şu an uyuyor{reach !== null && count > 0 && <><br /><span className="small muted">En çok ihtiyacı olandan başlayarak {reach} öğrenciye · toplam {tl(reach * amount)}</span></>}</span>}
     </div>
-    {session.role === 'bagisci' && <p className="small muted" style={{ margin: 0 }}><ShieldCheck size={14} style={{ verticalAlign: -2 }} /> Öğrencilerin adlarını görmezsiniz. Okul yönetimi onaylayınca tutar bakiyelere eklenir; kasada normal harçlıktan ayırt edilmez, kimse kimin destek aldığını bilmez.</p>}
+    {session.role === 'bagisci' && <p className="small muted" style={{ margin: 0 }}><ShieldCheck size={14} style={{ verticalAlign: -2 }} /> Öğrencilerin adlarını görmezsiniz. Okul yönetimi onaylayınca öğrenciler burslu olur ve tutar burs bakiyelerine eklenir. Bu bakiye yalnızca kantinde harcanır; kasada kimse kimin destek aldığını bilmez.</p>}
     <p className="small muted" style={{ margin: 0 }}>Demo: gerçek ödeme alınmaz.</p>
     <ErrorBox error={act.error} />
     <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn ghost" onClick={onClose}>Vazgeç</button>
@@ -96,7 +96,7 @@ export function ProgramForm({ session, fixedSchoolId, onClose, onDone }: { sessi
 export function ProgramCard({ p, canDecide, onDecided }: { p: ProgramView; canDecide: boolean; onDecided?: () => void }) {
   const act = useAction();
   const [showRec, setShowRec] = useState(false);
-  const decide = (approve: boolean) => act.run(p.id + approve, () => send(`/programs/${p.id}/decide`, { approve })).then(r => { if (r) { toast(approve ? 'Destek bakiyelere eklendi' : 'Program reddedildi', approve ? 'ok' : 'info'); onDecided?.(); } });
+  const decide = (approve: boolean) => act.run(p.id + approve, () => send(`/programs/${p.id}/decide`, { approve })).then(r => { if (r) { toast(approve ? 'Destek burs bakiyelerine eklendi' : 'Program reddedildi', approve ? 'ok' : 'info'); onDecided?.(); } });
   const masked = p.distributedCount === -1;
   return <article className="card prog">
     <div className="spread" style={{ alignItems: 'flex-start' }}>
@@ -134,7 +134,7 @@ export function SupportPanel({ session, schoolId }: { session: Session; schoolId
   const canDecide = (p: Program) => session.role === 'admin' || p.schoolId === session.schoolId;
   return <>
     <div className="toolbar">
-      <p className="small muted" style={{ margin: 0, flex: 1 }}>Bağışçılar kriter seçer, öğrenci adlarını görmez. Onayladığınızda tutar, kriterlere uyan öğrencilere en düşük bakiyeden başlayarak eklenir. {session.role === 'okul' && 'Tüm okullara yönelik programları sistem yöneticisi onaylar.'}</p>
+      <p className="small muted" style={{ margin: 0, flex: 1 }}>Bağışçılar kriter seçer, öğrenci adlarını görmez. Onayladığınızda öğrenciler burslu olur; tutar, kriterlere uyanlara en çok ihtiyacı olandan başlayarak burs bakiyesine eklenir. {session.role === 'okul' && 'Tüm okullara yönelik programları sistem yöneticisi onaylar.'}</p>
       <button className="btn primary" onClick={() => setCreating(true)}><Plus size={18} /> Program oluştur</button>
     </div>
     <ErrorBox error={list.error} onRetry={list.refresh} />
@@ -155,13 +155,13 @@ export function DonorHome({ session }: { session: Session }) {
   const given = (list.data || []).filter(p => p.status === 'dagitildi' && p.distributedTotal > 0).reduce((t, p) => t + p.distributedTotal, 0);
   return <ParentShell session={session} home="/bagis">
     <div className="spread"><h1>Merhaba, {session.name.replace(' (demo)', '')}</h1><button className="btn primary" onClick={() => setCreating(true)}><Plus size={16} /> Destek programı oluştur</button></div>
-    <p className="muted">Belirli bir öğrenci grubuna kantin harçlığı desteği verin: uzun süredir harçlık alamayanlar, kantinden az alışveriş yapabilenler, kız/erkek öğrenciler, engelli öğrenciler ya da yaş aralığı.</p>
+    <p className="muted">Belirli bir öğrenci grubuna kantin bursu verin: henüz bursu olmayanlar, kantinden az alışveriş yapabilenler, kız/erkek öğrenciler, engelli öğrenciler ya da yaş aralığı.</p>
     <div className="kpis">
       <div className="kpi dark"><small>Ulaşan destek</small><strong>{tl(given)}</strong><small>okul onayından sonra dağıtılan</small></div>
       <div className="kpi"><small>Program</small><strong>{list.data?.length ?? '—'}</strong></div>
       <div className="kpi"><small>Onay bekleyen</small><strong>{(list.data || []).filter(p => p.status === 'bekliyor').length}</strong></div>
     </div>
-    <div className="notice small"><ShieldCheck size={14} style={{ verticalAlign: -2 }} /> <b>Gizlilik:</b> Öğrenci adlarını ve kimin aldığını görmezsiniz; 3'ten az öğrenciye ulaşan programlarda sayı da gizlenir. Desteğiniz kasada normal bakiye gibi görünür, öğrenci akranları arasında ayrışmaz.</div>
+    <div className="notice small"><ShieldCheck size={14} style={{ verticalAlign: -2 }} /> <b>Gizlilik:</b> Öğrenci adlarını ve kimin aldığını görmezsiniz; 3'ten az öğrenciye ulaşan programlarda sayı da gizlenir. Desteğiniz öğrencinin burs bakiyesine eklenir ve yalnızca kantinde harcanır; kasada tutar görünmez, öğrenci akranları arasında ayrışmaz.</div>
     <ErrorBox error={list.error} onRetry={list.refresh} />
     {!list.data ? <Loading /> : !list.data.length ? <Empty>Henüz programınız yok. İlk programınızı oluşturun.</Empty> :
       <div className="stack">{list.data.map(p => <ProgramCard key={p.id} p={p} canDecide={false} />)}</div>}

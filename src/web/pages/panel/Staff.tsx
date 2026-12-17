@@ -13,7 +13,7 @@ export function Staff({ ctx }: { ctx: Ctx }) {
   const act = useAction();
   const toggle = (u: StaffUser) => act.run('t' + u.id, () => send(`/staff/${u.id}/active`, { active: !u.active })).then(r => { if (r) { toast(u.active ? 'Hesap kapatıldı' : 'Hesap açıldı'); list.refresh(); } });
   return <>
-    <div className="spread"><p className="muted" style={{ margin: 0 }}>Kantinci yalnızca kasa, ürün ve satışları görür; öğrencilerin bakiye tutarını ve sağlık ayrıntısını göremez.</p>
+    <div className="spread"><p className="muted" style={{ margin: 0 }}>Kantinci yalnızca kasa, ürün ve satışları görür; burslu öğrencilerin bakiye tutarını ve sağlık ayrıntısını göremez.</p>
       <button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> Personel ekle</button></div>
     <ErrorBox error={list.error || act.error} onRetry={list.refresh} />
     {!list.data ? <Loading /> : !list.data.length ? <Empty>Personel yok.</Empty> :

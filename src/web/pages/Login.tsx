@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { ROLE_LABELS, type Role } from '../../shared/types.ts';
-import { get, login, register, studentLogin } from '../api.ts';
+import { canResetDemo, get, login, register, studentLogin } from '../api.ts';
+import { ResetDemo } from '../ResetDemo.tsx';
 import { homeFor } from '../App.tsx';
-import { Link, navigate } from '../router.tsx';
+import { Link, navigate, replaceUrl, searchParams } from '../router.tsx';
 import { Brand, DemoPill, ErrorBox, useAction, useLoad } from '../ui.tsx';
 
 type Tab = 'veli' | 'ogrenci' | 'bagisci' | 'personel';
@@ -10,7 +11,7 @@ const TABS: Record<Tab, string> = { veli: 'Veli', ogrenci: 'Öğrenci', bagisci:
 interface Demo { password: string; pin: string; accounts: { username: string; name: string; role: Role }[]; students: { schoolCode: string; number: string }[] }
 
 export function Login() {
-  const initial = (new URLSearchParams(location.search).get('rol') as Tab) || 'veli';
+  const initial = (searchParams().get('rol') as Tab) || 'veli';
   const [tab, setTab] = useState<Tab>(initial in TABS ? initial : 'veli');
   const [mode, setMode] = useState<'giris' | 'kayit'>('giris');
   const demo = useLoad(() => get<Demo>('/demo'), []);
@@ -35,12 +36,12 @@ export function Login() {
     <main className="page">
       <div className="auth">
         <div className="seg" role="group" aria-label="Kim olarak giriyorsun?">
-          {(Object.keys(TABS) as Tab[]).map(t => <button key={t} aria-pressed={tab === t} onClick={() => { setTab(t); setMode('giris'); act.setError(null); history.replaceState(null, '', `/giris?rol=${t}`); }}>{TABS[t]}</button>)}
+          {(Object.keys(TABS) as Tab[]).map(t => <button key={t} aria-pressed={tab === t} onClick={() => { setTab(t); setMode('giris'); act.setError(null); replaceUrl(`/giris?rol=${t}`); }}>{TABS[t]}</button>)}
         </div>
         <div className="card">
-          <h1>{email ? `${TABS[tab]} ${mode === 'giris' ? 'girişi' : 'hesabı oluştur'}` : tab === 'ogrenci' ? 'Bakiyemi gör' : 'Personel girişi'}</h1>
+          <h1>{email ? `${TABS[tab]} ${mode === 'giris' ? 'girişi' : 'hesabı oluştur'}` : tab === 'ogrenci' ? 'Öğrenci girişi' : 'Personel girişi'}</h1>
           {tab === 'bagisci' && <p className="muted">Kişi, dernek ya da şirket olarak belirli öğrenci gruplarına kantin desteği verin. Öğrenci kimlikleri size gösterilmez.</p>}
-          {tab === 'ogrenci' && <p className="muted">Bakiyen yalnızca bu cihazda, PIN'inle görünür. PIN'i velin dönem başı formunda belirler.</p>}
+          {tab === 'ogrenci' && <p className="muted">Kantinde aldıklarını ve bursun varsa burs bakiyeni yalnızca bu cihazda, PIN'inle görürsün. PIN'i velin dönem başı formunda belirler.</p>}
           {tab === 'personel' && <p className="muted">Kantinci, okul yönetimi ve sistem yöneticisi.</p>}
           <ErrorBox error={act.error} />
           <form className="form" onSubmit={go}>
@@ -70,6 +71,7 @@ export function Login() {
               <div className="demo-list">{accounts.map(a => <button key={a.username} onClick={() => setF(x => ({ ...x, username: a.username, password: demo.data!.password }))}>
                 <span><b>{a.name}</b><br /><span className="small muted">{a.username}</span></span><span className="badge">{ROLE_LABELS[a.role]}</span></button>)}</div></>}
         </div>}
+        {canResetDemo() && <ResetDemo />}
       </div>
     </main>
   </>;

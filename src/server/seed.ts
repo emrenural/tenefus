@@ -54,10 +54,10 @@ const CATALOG: P[] = [
 ];
 
 /** Kardeşler aynı soyadını taşır; velilere bağlı öğrenciler sabit tanımlanır. */
-type S = { first: string; last: string; g: Gender; allergies?: Allergy[]; diets?: string[]; notes?: string; disability?: boolean; parent?: [string, string]; emails?: string[]; support?: boolean; noForm?: boolean; rules?: { limit?: number; blocked?: string[] } };
+type S = { first: string; last: string; g: Gender; allergies?: Allergy[]; diets?: string[]; notes?: string; disability?: boolean; parent?: [string, string]; emails?: string[]; support?: boolean; /** okul bursu alan öğrenci (support da burslu başlar) */ burs?: boolean; noForm?: boolean; rules?: { limit?: number; blocked?: string[] } };
 const STUDENTS: Record<string, S[]> = {
   cinar: [
-    { first: 'Elif', last: 'Yılmaz', g: 'kiz', allergies: [{ allergen: 'yer_fistigi', severity: 'hayati' }, { allergen: 'sert_kabuklu', severity: 'ciddi' }], notes: 'Adrenalin oto-enjektörü çantasında, okul hemşiresinde yedek var.', parent: ['ayse@ornek.com', 'Anne'], rules: { limit: 10000, blocked: ['Paketli'] } },
+    { first: 'Elif', last: 'Yılmaz', g: 'kiz', allergies: [{ allergen: 'yer_fistigi', severity: 'hayati' }, { allergen: 'sert_kabuklu', severity: 'ciddi' }], notes: 'Adrenalin oto-enjektörü çantasında, okul hemşiresinde yedek var.', parent: ['ayse@ornek.com', 'Anne'], rules: { limit: 10000, blocked: ['Paketli'] }, burs: true },
     { first: 'Yusuf', last: 'Aksoy', g: 'erkek' },
     { first: 'Nehir', last: 'Demir', g: 'kiz', allergies: [{ allergen: 'gluten', severity: 'ciddi' }], diets: ['glutensiz'], parent: ['mehmet@ornek.com', 'Baba'] },
     { first: 'Kerem', last: 'Demir', g: 'erkek', allergies: [{ allergen: 'sut', severity: 'hafif' }], parent: ['mehmet@ornek.com', 'Baba'] },
@@ -132,7 +132,7 @@ function seed(db: DatabaseSync) {
       products.push({ id, price, name, icon, category, allergens, traces, verified, stock });
     }
 
-    const students: { id: string; allergies: Allergy[]; blocked: string[]; spec: S }[] = [];
+    const students: { id: string; number: string; allergies: Allergy[]; blocked: string[]; spec: S }[] = [];
     STUDENTS[s.id].forEach((spec, i) => {
       const id = uid();
       const [cls, age] = CLASSES[s.id][i % 5];
@@ -152,17 +152,19 @@ function seed(db: DatabaseSync) {
         db.prepare('INSERT INTO guardians VALUES(?,?,?,?,?)').run(id, users[spec.parent[0]], spec.parent[1], JSON.stringify(prefs), t0);
         for (const kind of ['kvkk', 'saglik', 'fotograf', 'bildirim']) db.prepare('INSERT INTO consents VALUES(?,?,?,?,1,?)').run(uid(), id, users[spec.parent[0]], kind, t0);
       }
-      students.push({ id, allergies: spec.allergies ?? [], blocked: spec.rules?.blocked ?? [], spec });
+      students.push({ id, number: String(1001 + i), allergies: spec.allergies ?? [], blocked: spec.rules?.blocked ?? [], spec });
     });
 
-    // Bakiye geçmişi: çoğu öğrenciye geçen hafta harçlık yüklendi. "Destek" öğrencilerine ayın başında küçük tutar yüklendi,
-    // formu olmayanlara hiç yüklenmedi (nakit öderler).
+    // Bakiye yalnızca burslu öğrencilerde var: okul yönetimi ayın başında burs yükledi. Diğer öğrenciler kantinde nakit öder.
+    const okul = DEMO_ACCOUNTS.find(a => a.role === 'okul' && a.school === s.id)!;
     const balances = new Map<string, number>();
     for (const st of students) {
-      if (st.spec.noForm) { balances.set(st.id, 0); continue; }
-      const amount = st.spec.support ? 3000 : [20000, 30000, 15000, 50000][Math.floor(r() * 4)];
-      const at = st.spec.support ? ago(30) : ago(6);
-      db.prepare('INSERT INTO ledger(id, student_id, kind, amount, actor_name, note, at) VALUES(?,?,?,?,?,?,?)').run(uid(), st.id, 'yukleme', amount, 'Veli', 'Demo ödeme', at.toISOString());
+      if (!st.spec.support && !st.spec.burs) { balances.set(st.id, 0); continue; }
+      const amount = st.spec.burs ? 30000 : 40000;
+      db.prepare('UPDATE students SET scholarship = 1 WHERE id = ?').run(st.id);
+      db.prepare('INSERT INTO ledger(id, student_id, kind, amount, actor_id, actor_name, note, at) VALUES(?,?,?,?,?,?,?,?)').run(uid(), st.id, 'burs', amount, users[okul.username], okul.name, 'Okul bursu', ago(20).toISOString());
+      db.prepare('INSERT INTO audit(at, actor_id, actor_name, role, school_id, action, entity, entity_id, detail) VALUES(?,?,?,?,?,?,?,?,?)')
+        .run(ago(20).toISOString(), users[okul.username], okul.name, 'okul', s.id, 'burs.yukle', 'ogrenci', st.id, JSON.stringify({ numara: st.number, tutar: amount, not: 'Okul bursu' }));
       balances.set(st.id, amount);
     }
     const stock = new Map(products.map(p => [p.id, p.stock]));
@@ -182,7 +184,7 @@ function seed(db: DatabaseSync) {
           const ex = lines.find(l => l.p.id === p.id); if (ex) ex.qty++; else lines.push({ p, qty: 1 });
         }
         const total = lines.reduce((t, l) => t + l.p.price * l.qty, 0);
-        const method = st.spec.noForm ? 'nakit' : 'bakiye';
+        const method = balances.get(st.id)! > 0 && r() < 0.85 ? 'bakiye' : 'nakit';
         if (method === 'bakiye' && total > (balances.get(st.id) || 0)) continue;
         if (method === 'bakiye') balances.set(st.id, balances.get(st.id)! - total);
         const saleId = uid(), iso = at.toISOString();

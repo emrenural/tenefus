@@ -103,7 +103,7 @@ export function ParentForm({ session, id }: { session: Session; id: string }) {
       <section className="card">
         <h2>4. Harcama kuralları</h2>
         <p className="small muted">İsterseniz kantinde neyin alınabileceğini sınırlayın. Kasa bu kuralları uygular; öğrenci denerse size bildirim gelebilir (6. bölüm).</p>
-        <label className="check"><input type="checkbox" checked={limitOn} onChange={e => setLimitOn(e.target.checked)} /><span><strong>Günlük harcama limiti</strong><span className="hint">Bakiyeden günde en fazla bu kadar harcanabilir. Nakit alışverişi sınırlamaz.</span></span></label>
+        <label className="check"><input type="checkbox" checked={limitOn} onChange={e => setLimitOn(e.target.checked)} /><span><strong>Günlük harcama limiti</strong><span className="hint">Burslu öğrenci burs bakiyesinden günde en fazla bu kadar harcayabilir. Nakit alışverişi sınırlamaz.</span></span></label>
         {limitOn && <label className="field" style={{ maxWidth: 220 }}>Günlük limit (₺)<input value={limit} onChange={e => setLimit(e.target.value.replace(/[^\d,]/g, ''))} inputMode="decimal" /></label>}
         <fieldset style={{ marginTop: 10 }}><legend>Satılmasın istediğiniz kategoriler</legend>
           <div className="pick-grid">{d.data!.categories.map(cat => <button type="button" key={cat} className="pick" aria-pressed={blocked.includes(cat)} onClick={() => setBlocked(b => b.includes(cat) ? b.filter(x => x !== cat) : [...b, cat])}>{blocked.includes(cat) && <Ban size={14} style={{ verticalAlign: -2, marginRight: 4 }} />}{cat}</button>)}</div>
@@ -126,7 +126,7 @@ export function ParentForm({ session, id }: { session: Session; id: string }) {
         {c.bildirim && <>
           <div className="form cols">
             <label>Telefon (SMS ve arama için)<input value={prefs.phone} onChange={e => setPrefs({ ...prefs, phone: e.target.value })} inputMode="tel" placeholder="05xx xxx xx xx" /></label>
-            <label>Düşük bakiye eşiği (₺)<input value={lowBal} onChange={e => setLowBal(e.target.value.replace(/[^\d,]/g, ''))} inputMode="decimal" /><span className="hint">Bakiye {lowBal ? tl(Math.round(Number(lowBal.replace(',', '.')) * 100)) : '—'} altına inince haber verilir.</span></label>
+            <label>Düşük burs bakiyesi eşiği (₺)<input value={lowBal} onChange={e => setLowBal(e.target.value.replace(/[^\d,]/g, ''))} inputMode="decimal" /><span className="hint">Burs bakiyesi {lowBal ? tl(Math.round(Number(lowBal.replace(',', '.')) * 100)) : '—'} altına inince haber verilir (yalnızca burslu öğrenciler).</span></label>
           </div>
           <div className="table-wrap" style={{ marginTop: 12 }}><table className="ev-table">
             <thead><tr><th>Durum</th>{CHANNELS.map(ch => <th key={ch} className="num" style={{ textAlign: 'center' }}>{CHANNEL_LABELS[ch]}</th>)}</tr></thead>
@@ -142,8 +142,8 @@ export function ParentForm({ session, id }: { session: Session; id: string }) {
       </section>
 
       <section className="card">
-        <h2>7. Öğrencinin bakiye PIN'i</h2>
-        <p className="small muted">{s.firstName} bakiyesini yalnızca kendi cihazında bu PIN ile görür. Kasa ekranında bakiye tutarı gösterilmez; böylece arkadaşları göremez. {s.pinSet && 'Değiştirmek istemiyorsanız boş bırakın.'}</p>
+        <h2>7. Öğrencinin PIN'i</h2>
+        <p className="small muted">{s.firstName} bu PIN ile kendi cihazından aldıklarını{s.scholarship ? ' ve burs bakiyesini' : ''} görür. Kasa ekranında bakiye tutarı gösterilmez; böylece arkadaşları göremez. {s.pinSet && 'Değiştirmek istemiyorsanız boş bırakın.'}</p>
         <label className="field" style={{ maxWidth: 220 }}>Yeni PIN (4–6 rakam)<input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} autoComplete="new-password" /></label>
       </section>
 

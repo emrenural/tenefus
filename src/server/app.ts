@@ -1,9 +1,9 @@
 import { Hono, type Context } from 'hono';
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ALLERGEN_IDS, type AllergenId } from '../shared/allergens.ts';
 import { NOTIFY_EVENTS, type NotifyEvent, type Session } from '../shared/types.ts';
 import { ApiError, Store } from './store.ts';
+import { uid } from './db.ts';
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, DEMO_PIN } from './seed.ts';
 
 const COOKIE = 'kantin_session';
@@ -16,7 +16,7 @@ const days = z.number().int().min(0).max(365);
 const criteria = z.object({
   gender: z.enum(['kiz', 'erkek']).nullable().optional(), disability: z.boolean().optional(),
   ageMin: z.number().int().min(0).max(25).nullable().optional(), ageMax: z.number().int().min(0).max(25).nullable().optional(),
-  noTopupDays: days.nullable().optional(), lowSpendDays: days.nullable().optional(), lowSpendMax: kurus.nullable().optional(), balanceBelow: kurus.nullable().optional(),
+  noScholarship: z.boolean().optional(), lowSpendDays: days.nullable().optional(), lowSpendMax: kurus.nullable().optional(), balanceBelow: kurus.nullable().optional(),
 });
 const S = {
   login: z.object({ username: z.string().min(1).max(120), password: z.string().min(1).max(200) }),
@@ -35,7 +35,7 @@ const S = {
     }),
     consents: z.object({ kvkk: z.boolean(), saglik: z.boolean(), fotograf: z.boolean(), bildirim: z.boolean() }),
   }),
-  topup: z.object({ amount: z.number().int() }),
+  scholarship: z.object({ active: z.boolean(), amount: z.number().int().nullable().optional(), note: z.string().max(120).optional() }),
   product: z.object({
     id: z.string().optional(), schoolId: z.string().optional(), name: z.string().trim().min(2).max(80), category: z.string().trim().min(2).max(40),
     price: z.number().int(), icon: z.string().max(40), barcode: z.string().max(32), ingredients: z.string().max(1000),
@@ -65,11 +65,19 @@ const S = {
   }),
 };
 
-export function createApp(store: Store) {
+/**
+ * `headerSession`: tek HTML sürümünde uygulama tarayıcının içinde çalışır ve çerez kullanamaz.
+ * O zaman oturum anahtarı `X-Session` başlığıyla gelir, `X-Set-Session` başlığıyla döner. Sunucu sürümü çerez kullanır.
+ */
+export function createApp(store: Store, opts: { headerSession?: boolean } = {}) {
   const app = new Hono();
-  const sid = (c: Context) => c.req.header('Cookie')?.split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+  const sid = (c: Context) => (opts.headerSession ? c.req.header('X-Session') || undefined : undefined)
+    ?? c.req.header('Cookie')?.split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
   const current = (c: Context) => store.session(sid(c));
-  const setCookie = (c: Context, s: Session | null) => c.header('Set-Cookie', s ? `${COOKIE}=${s.id}; HttpOnly; SameSite=Lax; Path=/` : `${COOKIE}=; Max-Age=0; HttpOnly; SameSite=Lax; Path=/`);
+  const setCookie = (c: Context, s: Session | null) => {
+    if (opts.headerSession) c.header('X-Set-Session', s ? s.id : '');
+    c.header('Set-Cookie', s ? `${COOKIE}=${s.id}; HttpOnly; SameSite=Lax; Path=/` : `${COOKIE}=; Max-Age=0; HttpOnly; SameSite=Lax; Path=/`);
+  };
   const parse = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> => {
     let body: unknown;
     try { body = await c.req.json(); } catch { throw new ApiError(400, 'GECERSIZ_ISTEK', 'İstek içeriği okunamadı.'); }
@@ -93,7 +101,7 @@ export function createApp(store: Store) {
   app.onError((e, c) => {
     if (e instanceof ApiError) return c.json({ code: e.code, message: e.message, details: e.details }, e.status as 400);
     console.error(e);
-    return c.json({ code: 'SUNUCU_HATASI', message: 'Beklenmeyen bir sunucu hatası oluştu.', requestId: randomUUID() }, 500);
+    return c.json({ code: 'SUNUCU_HATASI', message: 'Beklenmeyen bir sunucu hatası oluştu.', requestId: uid() }, 500);
   });
 
   const api = new Hono();
@@ -113,7 +121,6 @@ export function createApp(store: Store) {
   api.get('/parent/children/:id', c => c.json(store.childDetail(me(c), p(c))));
   api.post('/parent/children', async c => { const s = guard(c); return c.json(store.addChild(s, await parse(c, S.addChild))); });
   api.put('/parent/children/:id/form', async c => { const s = guard(c); return c.json(store.saveForm(s, p(c), await parse(c, S.form))); });
-  api.post('/parent/children/:id/topup', async c => { const s = guard(c); const b = await parse(c, S.topup); return c.json(store.idem(s.id, c.req.header('Idempotency-Key'), () => store.topup(s, p(c), b.amount))); });
   // Okundu işaretlediği için GET değil POST.
   api.post('/parent/notifications', c => { const s = guard(c); return c.json(store.myNotifications(s)); });
 
@@ -128,6 +135,8 @@ export function createApp(store: Store) {
   api.post('/students', async c => { const s = guard(c); const b = await parse(c, S.student); return c.json(store.createStudent(s, { ...b, birthDate: b.birthDate || null, guardianEmail: b.guardianEmail || undefined })); });
   api.get('/students/:id', c => c.json(store.studentProfile(me(c), p(c))));
   api.put('/students/:id', async c => { const s = guard(c); return c.json(store.updateStudent(s, p(c), await parse(c, S.studentEdit))); });
+  // Burs: öğrenciyi burslu yap / burs yükle / bursu sonlandır (okul yönetimi ve sistem yöneticisi).
+  api.post('/students/:id/scholarship', async c => { const s = guard(c); const b = await parse(c, S.scholarship); return c.json(store.idem(s.id, c.req.header('Idempotency-Key'), () => store.setScholarship(s, p(c), b))); });
   api.get('/guardian-requests', c => c.json(store.guardianRequests(me(c), q(c, 'schoolId'))));
   api.post('/guardian-requests/:id', async c => { const s = guard(c); const b = await parse(c, S.decide); return c.json(store.decideRequest(s, p(c), b.approve)); });
   api.get('/cashier/lookup', c => c.json(store.cashierLookup(me(c), q(c, 'number') || '', q(c, 'schoolId'))));

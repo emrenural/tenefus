@@ -9,10 +9,19 @@ const listeners = new Set<(s: Session | null) => void>();
 export function onSession(fn: (s: Session | null) => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 export function setSession(s: Session | null) { current = s; for (const fn of listeners) fn(s); }
 
+/** İsteği kim karşılar: normalde sunucu; tek HTML sürümünde tarayıcının içinde çalışan aynı uygulama. */
+type Transport = (path: string, init: RequestInit) => Promise<Response>;
+let transport: Transport = (path, init) => fetch(`/api/v1${path}`, { credentials: 'same-origin', ...init });
+let resetFn: (() => Promise<void>) | null = null;
+export function setInBrowserServer(t: Transport, reset: () => Promise<void>) { transport = t; resetFn = reset; }
+/** Tek HTML sürümünde demo verisi tarayıcıda durur ve baştan kurulabilir. */
+export const canResetDemo = () => resetFn !== null;
+export const resetDemo = () => resetFn?.();
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api/v1${path}`, { credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } });
+    res = await transport(path, { ...init, headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } });
   } catch {
     throw new ClientError(0, 'AG_HATASI', 'Sunucuya ulaşılamadı. Bağlantıyı kontrol edin.');
   }

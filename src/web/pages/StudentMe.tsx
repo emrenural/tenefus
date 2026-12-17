@@ -8,7 +8,7 @@ import { AllergyChips, Avatar, Brand, Empty, ErrorBox, Loading, dateTime, time, 
 interface Me { student: Student; balance: number; spentToday: number; today: Sale[]; recent: Sale[] }
 
 /**
- * Öğrencinin kendi cihazındaki ekranı. Bakiye varsayılan olarak bulanık; dokununca açılır,
+ * Öğrencinin kendi cihazındaki ekranı. Burslu öğrencinin bakiyesi varsayılan olarak bulanık; dokununca açılır,
  * uygulama arka plana geçince ya da 15 sn sonra kendiliğinden gizlenir (omuz üstünden bakılmasın).
  */
 export function StudentMe({ session }: { session: Session }) {
@@ -31,13 +31,19 @@ export function StudentMe({ session }: { session: Session }) {
       {!m ? <Loading /> : <div className="stack">
         <section className="me-card">
           <div className="row"><Avatar seed={m.student.avatarSeed} photo={m.student.photo} size={64} /><div><h1 style={{ margin: 0 }}>Selam {m.student.firstName}!</h1><span className="muted">{m.student.schoolName} · {m.student.className}</span></div></div>
-          <div className="me-balance">
-            <div className="spread"><span className="small muted">Bakiyem</span>
+          {!m.student.scholarship ? <div className="me-balance">
+            <span className="small muted">Kantinde ödeme</span>
+            <div className="money" style={{ fontSize: '1.6rem' }}>Nakit</div>
+            <span className="small muted">Bugün harcadığım: {tl(m.spentToday)}</span>
+          </div> : <div className="me-balance">
+            <div className="spread"><span className="small muted">Burs bakiyem</span>
               <button className="btn soft sm" onClick={() => setShow(x => !x)} aria-pressed={show}>{show ? <><EyeOff size={16} /> Gizle</> : <><Eye size={16} /> Göster</>}</button></div>
             <div className={`money ${show ? '' : 'hidden'}`} aria-live="polite">{show ? tl(m.balance) : '₺•••,••'}</div>
             <span className="small muted">Bugün harcadığım: {show ? tl(m.spentToday) : '•••'}</span>
-          </div>
-          <p className="small" style={{ margin: 0 }}><Lock size={14} style={{ verticalAlign: -2 }} /> Bakiyen yalnızca bu ekranda görünür. Kantin kasasında arkadaşların göremez; istersen kantinciye sessizce sorabilirsin.</p>
+          </div>}
+          <p className="small" style={{ margin: 0 }}><Lock size={14} style={{ verticalAlign: -2 }} /> {m.student.scholarship
+            ? 'Burs bakiyen yalnızca bu ekranda görünür ve yalnızca kantinde harcanır. Kasada arkadaşların göremez; istersen kantinciye sessizce sorabilirsin.'
+            : 'Kantinde nakit ödüyorsun. Burs alırsan burs bakiyen burada görünür.'}</p>
         </section>
         <section className="card">
           <h2>Alerjilerim</h2>

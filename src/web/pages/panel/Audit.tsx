@@ -26,7 +26,9 @@ const META: Record<string, [string, LucideIcon, string]> = {
   'alerji.engellendi': ['Alerji nedeniyle satış durduruldu', ShieldExclamationPoint, 'bg-rose'],
   'alerji.gerekceli_satis': ['Gerekçeli alerji satışı', ShieldExclamationPoint, 'bg-rose'],
   'bakiye.goruntule': ['Kasada bakiye görüntülendi', Eye, 'bg-lilac'],
-  'harclik.yukle': ['Harçlık yüklendi', Wallet, 'bg-mint'],
+  'burs.ac': ['Öğrenci burslu yapıldı', Wallet, 'bg-mint'],
+  'burs.yukle': ['Burs yüklendi', Wallet, 'bg-mint'],
+  'burs.kapat': ['Burs sonlandırıldı', Wallet, 'bg-lilac'],
   'urun.ekle': ['Ürün eklendi', Package, 'bg-butter'],
   'urun.guncelle': ['Ürün güncellendi', Package, 'bg-butter'],
   'urun.fiyat_degisti': ['Fiyat değişti', Package, 'bg-peach'],
@@ -38,7 +40,7 @@ const META: Record<string, [string, LucideIcon, string]> = {
 const GROUPS: Record<string, (a: string) => boolean> = {
   'Tümü': () => true, 'Alerji ve kısıt': a => a.startsWith('alerji.') || a.startsWith('kisit.'), 'Satış ve iade': a => a.startsWith('satis.'), 'Ürün ve stok': a => a.startsWith('urun.') || a.startsWith('stok.'),
   'Destek': a => a.startsWith('destek.'),
-  'Bakiye': a => a.startsWith('bakiye.') || a.startsWith('harclik.'), 'Veli': a => a.startsWith('veli.'), 'Oturum': a => a.endsWith('.giris'),
+  'Bakiye': a => a.startsWith('bakiye.') || a.startsWith('burs.'), 'Veli': a => a.startsWith('veli.'), 'Oturum': a => a.endsWith('.giris'),
 };
 const fmt = (k: string, v: unknown): string => {
   if (['tutar', 'fiyat', 'toplam'].includes(k) && typeof v === 'number') return tl(v);

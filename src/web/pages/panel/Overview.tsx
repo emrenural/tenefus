@@ -20,14 +20,14 @@ export function Overview({ ctx }: { ctx: Ctx }) {
   return <>
     <div className="kpis">
       {d.money
-        ? <div className="kpi dark"><small>Bugünkü satış</small><strong>{tl(d.money.revenue)}</strong><small>{d.today.sales} işlem · bakiyeden {tl(d.money.balanceRevenue)} · nakit {tl(d.money.cashRevenue)}</small></div>
+        ? <div className="kpi dark"><small>Bugünkü satış</small><strong>{tl(d.money.revenue)}</strong><small>{d.today.sales} işlem · nakit {tl(d.money.cashRevenue)} · burs bakiyesinden {tl(d.money.balanceRevenue)}</small></div>
         : <div className="kpi dark"><small>Bugün kantine uğrayan</small><strong>{d.today.students}</strong><small>öğrenci · tutarlar kantinciye özeldir</small></div>}
       <div className="kpi"><span className="ic bg-rose"><ShieldExclamationPoint size={20} /></span><small>Alerji olayı (24 sa)</small><strong>{d.today.flagged}</strong></div>
       <div className="kpi"><span className="ic bg-blue"><ClipboardList size={20} /></span><small>Veli formu dolu</small><strong>%{pct}</strong><small>{d.students.formCompleted}/{d.students.total} öğrenci</small></div>
       <div className="kpi"><span className="ic bg-peach"><UsersRound size={20} /></span><small>Alerjisi bildirilen</small><strong>{d.students.withAllergy}</strong></div>
       {role === 'kantinci'
         ? <div className="kpi"><span className="ic bg-butter"><PackageX size={20} /></span><small>Azalan / tükenen ürün</small><strong>{d.lowStock}</strong>{d.lowStock > 0 && <Link to="/panel/stok" className="small">Stoğa git →</Link>}</div>
-        : <div className="kpi"><span className="ic bg-butter"><Wallet size={20} /></span><small>14 gündür harçlık yüklenmeyen</small><strong>{d.students.noTopup14}</strong><Link to="/panel/destek" className="small">Destek programı →</Link></div>}
+        : <div className="kpi"><span className="ic bg-butter"><Wallet size={20} /></span><small>Burslu öğrenci</small><strong>{d.students.scholarship}</strong><Link to="/panel/ogrenciler" className="small">Burs ver →</Link></div>}
     </div>
 
     {role !== 'kantinci' && (d.students.pendingRequests > 0 || d.pendingPrograms > 0 || d.unverifiedProducts > 0) && <div className="card todo">

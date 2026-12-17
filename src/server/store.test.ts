@@ -24,28 +24,78 @@ test('hayati alerji hiçbir koşulda satılamaz, girişim kayda geçer ve veliye
   assert.ok(st.myNotifications(ayse).some(n => n.event === 'alerji_engel'));
 });
 
-test('ciddi alerji gerekçe ister, uyarılar onay ister; satış bakiyeden ve stoktan düşer', () => {
+test('ciddi alerji gerekçe ister, uyarılar onay ister; nakit satışta da alerji kontrolü çalışır, satış stoktan düşer', () => {
   const st = fresh(); const k = login(st, 'kantin.cinar');
-  const s = st.cashierLookup(k, '1003'); // gluten: ciddi
+  const s = st.cashierLookup(k, '1003'); // gluten: ciddi; burslu değil, nakit öder
+  assert.equal(s.scholarship, false);
   err(() => st.checkout(k, { studentId: s.id, items: [{ productId: product(st, k, 'Kaşarlı tost').id, qty: 1 }], acknowledgeWarnings: true }), 'ALERJI_ENGEL');
   err(() => st.checkout(k, { studentId: s.id, items: [{ productId: product(st, k, 'Patlamış mısır').id, qty: 1 }] }), 'UYARI_ONAY');
   const elma = product(st, k, 'Elma');
-  const bal = st.balance(s.id);
-  st.checkout(k, { studentId: s.id, items: [{ productId: elma.id, qty: 2 }] });
-  assert.equal(st.balance(s.id), bal - elma.price * 2);
+  const sale = st.checkout(k, { studentId: s.id, items: [{ productId: elma.id, qty: 2 }] });
+  assert.equal(sale.method, 'nakit');
+  assert.equal(st.balance(s.id), 0);
   assert.equal(product(st, k, 'Elma').stock, elma.stock! - 2);
 });
 
-test('bakiye yetmezse hata tutar söylemez; nakit ödeme bakiyeden düşmez', () => {
+test('bakiye yalnızca burslu öğrencide: burssuz öğrenci bakiyeden ödeyemez, burslunun bakiyesi düşer', () => {
   const st = fresh(); const k = login(st, 'kantin.cinar');
-  const s = st.cashierLookup(k, '1014'); // formu yok, harçlık yüklenmemiş
-  const ihlamur = product(st, k, 'Ihlamur');
-  try { st.checkout(k, { studentId: s.id, items: [{ productId: ihlamur.id, qty: 20 }] }); assert.fail('satış olmamalıydı'); }
+  const elma = product(st, k, 'Elma');
+  const mert = st.cashierLookup(k, '1014');
+  assert.equal(mert.scholarship, false);
+  assert.equal('balance' in mert, false);
+  err(() => st.checkout(k, { studentId: mert.id, items: [{ productId: elma.id, qty: 1 }], method: 'bakiye' }), 'BURS_YOK');
+  err(() => st.cashierBalance(k, mert.id), 'BURS_YOK');
+  const asel = st.cashierLookup(k, '1011');
+  assert.equal(asel.scholarship, true);
+  const bal = st.balance(asel.id);
+  assert.ok(bal > 0);
+  st.checkout(k, { studentId: asel.id, items: [{ productId: elma.id, qty: 1 }], method: 'bakiye' });
+  assert.equal(st.balance(asel.id), bal - elma.price);
+});
+
+test('burs bakiyesi yetmezse hata tutar söylemez; nakit ödeme bakiyeden düşmez', () => {
+  const st = fresh(); const k = login(st, 'kantin.cinar');
+  const s = st.cashierLookup(k, '1011'); // burslu
+  const items = [{ productId: product(st, k, 'Ihlamur').id, qty: 20 }, { productId: product(st, k, 'Su (0,5 L)').id, qty: 20 }, { productId: product(st, k, 'Karışık tost').id, qty: 5 }];
+  try { st.checkout(k, { studentId: s.id, items, method: 'bakiye' }); assert.fail('satış olmamalıydı'); }
   catch (e) { assert.ok(e instanceof ApiError); assert.equal(e.code, 'BAKIYE_YETERSIZ'); assert.ok(!/₺|\d/.test(e.message)); }
   const bal = st.balance(s.id);
-  const sale = st.checkout(k, { studentId: s.id, items: [{ productId: ihlamur.id, qty: 20 }], method: 'nakit' });
+  const sale = st.checkout(k, { studentId: s.id, items, method: 'nakit' });
   assert.equal(sale.method, 'nakit');
   assert.equal(st.balance(s.id), bal);
+});
+
+test('veli para yükleyemez; bursu okul yönetimi verir, yükler ve sonlandırır', async () => {
+  const st = fresh();
+  assert.equal('topup' in st, false);
+  const app = createApp(st);
+  const res = await app.request('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'ayse@ornek.com', password: DEMO_PASSWORD }) });
+  const sess = await res.json() as { csrfToken: string };
+  const cookie = res.headers.get('Set-Cookie')!.split(';')[0];
+  const kid = st.myChildren(login(st, 'ayse@ornek.com')).children[0];
+  const r = await app.request(`/api/v1/parent/children/${kid.id}/topup`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json', 'X-CSRF-Token': sess.csrfToken }, body: JSON.stringify({ amount: 10000 }) });
+  assert.equal(r.status, 404);
+  assert.ok(st.db.prepare(`SELECT COUNT(*) AS n FROM ledger WHERE kind NOT IN ('burs','satis','iade','duzeltme')`).get()!.n === 0);
+
+  const k = login(st, 'kantin.cinar'), o = login(st, 'okul.cinar');
+  const yusuf = st.cashierLookup(k, '1002');
+  err(() => st.setScholarship(k, yusuf.id, { active: true, amount: 20000 }), 'YETKI_YOK');
+  err(() => st.setScholarship(login(st, 'okul.lale'), yusuf.id, { active: true, amount: 20000 }), 'YETKI_YOK');
+  err(() => st.setScholarship(login(st, 'ayse@ornek.com'), yusuf.id, { active: true, amount: 20000 }), 'YETKI_YOK');
+  err(() => st.setScholarship(o, yusuf.id, { active: true, amount: 500 }), 'TUTAR_GECERSIZ');
+  const prof = st.setScholarship(o, yusuf.id, { active: true, amount: 20000 });
+  assert.equal(prof.student.scholarship, true);
+  assert.equal(prof.student.balance, 20000);
+  assert.equal(st.cashierLookup(k, '1002').scholarship, true);
+  st.checkout(k, { studentId: yusuf.id, items: [{ productId: product(st, k, 'Elma').id, qty: 1 }], method: 'bakiye' });
+  assert.equal(st.balance(yusuf.id), 19000);
+  st.setScholarship(o, yusuf.id, { active: true, amount: 5000, note: 'Ek burs' });
+  assert.equal(st.balance(yusuf.id), 24000);
+  const off = st.setScholarship(o, yusuf.id, { active: false });
+  assert.equal(off.student.scholarship, false);
+  assert.equal(st.balance(yusuf.id), 0);
+  err(() => st.checkout(k, { studentId: yusuf.id, items: [{ productId: product(st, k, 'Elma').id, qty: 1 }], method: 'bakiye' }), 'BURS_YOK');
+  assert.ok(st.auditLog(o).some(a => a.action === 'burs.kapat'));
 });
 
 test('nakit alışverişi yalnızca sistem yöneticisi, veli ve öğrenci görür', () => {
@@ -96,11 +146,12 @@ test('stok: tükenen ürün satılmaz, mal girişi/fire/sayım ve iade stoğu g�
   assert.deepEqual(st.stockHistory(k, undefined, kefir.id).slice(0, 4).map(m => m.kind), ['sayim', 'iade', 'satis', 'fire']);
 });
 
-test('veli kısıtı: kapatılan kategori satılmaz, günlük limit bakiyeden harcamayı sınırlar', () => {
+test('veli kısıtı: kapatılan kategori nakitte de satılmaz, günlük limit burs bakiyesinden harcamayı sınırlar', () => {
   const st = fresh(); const k = login(st, 'kantin.cinar');
-  const elif = st.cashierLookup(k, '1001'); // Paketli kapalı, günlük limit ₺100
+  const elif = st.cashierLookup(k, '1001'); // burslu; Paketli kapalı, günlük limit ₺100
   err(() => st.checkout(k, { studentId: elif.id, items: [{ productId: product(st, k, 'Patlamış mısır').id, qty: 1 }], acknowledgeWarnings: true }), 'VELI_KISIT');
-  err(() => st.checkout(k, { studentId: elif.id, items: [{ productId: product(st, k, 'Kaşarlı tost').id, qty: 3 }] }), 'GUNLUK_LIMIT');
+  err(() => st.checkout(k, { studentId: elif.id, items: [{ productId: product(st, k, 'Patlamış mısır').id, qty: 1 }], method: 'nakit', acknowledgeWarnings: true }), 'VELI_KISIT');
+  err(() => st.checkout(k, { studentId: elif.id, items: [{ productId: product(st, k, 'Kaşarlı tost').id, qty: 3 }], method: 'bakiye' }), 'GUNLUK_LIMIT');
 });
 
 test('çocuk ekleme: okul kaydındaki e-posta eşleşirse bağlanır, yoksa okul onayına düşer', () => {
@@ -127,7 +178,7 @@ test('kardeşlerin soyadı veliyle aynı', () => {
   }
 });
 
-test('destek programı: bağışçı kimlik görmez, küçük grupta sayı gizlenir, okul onaylayınca bakiyeye eklenir', () => {
+test('destek programı: bağışçı kimlik görmez, küçük grupta sayı gizlenir, okul onaylayınca öğrenciler burslu olur', () => {
   const st = fresh();
   const donor = login(st, 'bag' + 'is@ornek.com');
   assert.equal(st.previewProgram(donor, { schoolId: 'cinar', criteria: { disability: true } }).count, null); // 2 öğrenci → gizli
@@ -142,6 +193,7 @@ test('destek programı: bağışçı kimlik görmez, küçük grupta sayı gizle
   assert.ok(done.recipients!.length === girls);
   const after = st.students(o).filter(s => s.gender === 'kiz').map(s => s.balance!);
   assert.deepEqual(after, before.map(b => b + 5000));
+  assert.ok(st.students(o).filter(s => s.gender === 'kiz').every(s => s.scholarship));
   const donorView = st.programs(donor).find(p => p.id === prog.id)! as unknown as Record<string, unknown>;
   assert.equal('recipients' in donorView, false);
   // Tüm okullara yönelik programı okul yönetimi onaylayamaz
@@ -149,12 +201,12 @@ test('destek programı: bağışçı kimlik görmez, küçük grupta sayı gizle
   err(() => st.decideProgram(o, all.id, true), 'YETKI_YOK');
 });
 
-test('kriterler: uzun süredir harçlık yüklenmeyen ve yaş aralığı', () => {
+test('kriterler: henüz bursu olmayanlar ve yaş aralığı', () => {
   const st = fresh(); const a = login(st, 'admin');
   const names = (c: Parameters<Store['matchStudents']>[0]) => st.matchStudents(c, 'cinar').map(r => r.first_name as string);
-  const idle = names({ noTopupDays: 14 });
-  for (const n of ['Asel', 'Ömer', 'Lina', 'Mert']) assert.ok(idle.includes(n), n);
-  assert.ok(!idle.includes('Elif'));
+  const fresh_ = names({ noScholarship: true });
+  for (const n of ['Mert', 'Yusuf', 'Nehir']) assert.ok(fresh_.includes(n), n);
+  for (const n of ['Elif', 'Asel', 'Ömer', 'Lina']) assert.ok(!fresh_.includes(n), n);
   assert.equal(st.previewProgram(a, { schoolId: 'lale', criteria: { ageMax: 12 } }).count, 0);
 });
 
@@ -202,9 +254,9 @@ test('HTTP: CSRF olmadan satış yapılamaz; aynı Idempotency-Key iki kez satı
   const res = await app.request('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'kantin.cinar', password: DEMO_PASSWORD }) });
   const sess = await res.json() as { csrfToken: string };
   const cookie = res.headers.get('Set-Cookie')!.split(';')[0];
-  const lookup = await (await app.request('/api/v1/cashier/lookup?number=1007', { headers: { Cookie: cookie } })).json() as { id: string };
+  const lookup = await (await app.request('/api/v1/cashier/lookup?number=1011', { headers: { Cookie: cookie } })).json() as { id: string };
   const prods = await (await app.request('/api/v1/products', { headers: { Cookie: cookie } })).json() as { id: string; name: string }[];
-  const body = JSON.stringify({ studentId: lookup.id, items: [{ productId: prods.find(p => p.name === 'Elma')!.id, qty: 1 }] });
+  const body = JSON.stringify({ studentId: lookup.id, items: [{ productId: prods.find(p => p.name === 'Elma')!.id, qty: 1 }], method: 'bakiye' });
   assert.equal((await app.request('/api/v1/sales', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body })).status, 403);
   const before = st.balance(lookup.id);
   const h = { Cookie: cookie, 'Content-Type': 'application/json', 'X-CSRF-Token': sess.csrfToken, 'Idempotency-Key': 'abc' };
@@ -212,4 +264,16 @@ test('HTTP: CSRF olmadan satış yapılamaz; aynı Idempotency-Key iki kez satı
   const b = await (await app.request('/api/v1/sales', { method: 'POST', headers: h, body })).json() as { id: string };
   assert.equal(a.id, b.id);
   assert.equal(before - st.balance(lookup.id), 1000);
+});
+
+test('tek HTML sürümü: oturum çerez yerine başlıkla taşınır', async () => {
+  const st = fresh(); const app = createApp(st, { headerSession: true });
+  const res = await app.request('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'okul.cinar', password: DEMO_PASSWORD }) });
+  const id = res.headers.get('X-Set-Session')!;
+  assert.ok(id && id.length > 20);
+  const me = await (await app.request('/api/v1/auth/session', { headers: { 'X-Session': id } })).json() as { role: string } | null;
+  assert.equal(me?.role, 'okul');
+  // Sunucu sürümünde başlık yok sayılır.
+  const plain = createApp(st);
+  assert.equal(await (await plain.request('/api/v1/auth/session', { headers: { 'X-Session': id } })).json(), null);
 });

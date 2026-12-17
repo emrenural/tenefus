@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Banknote, Bell, ChevronLeft, ClipboardList, Clock, HandHeart, LogOut, Plus, Wallet, CircleExclamationPoint, ProductIcon } from '../icons.tsx';
+import { Banknote, Bell, ChevronLeft, ClipboardList, Clock, HandHeart, LogOut, Plus, CircleExclamationPoint, ProductIcon } from '../icons.tsx';
 import { dietLabel } from '../../shared/allergens.ts';
 import { CHANNEL_LABELS, LEDGER_LABELS, tl, type LedgerEntry, type Notification, type Sale, type Session, type Student } from '../../shared/types.ts';
 import { get, logout, send } from '../api.ts';
 import { Link, navigate } from '../router.tsx';
 import { toast } from '../toast.tsx';
-import { AllergyChips, Avatar, Brand, DemoPill, Empty, ErrorBox, Loading, Modal, date, dateTime, time, useAction, useLoad } from '../ui.tsx';
+import { AllergyChips, Avatar, Brand, Empty, ErrorBox, Loading, Modal, date, dateTime, time, useAction, useLoad } from '../ui.tsx';
 import { Select } from '../Select.tsx';
 
 type Child = Student & { relation: string; today: Sale[]; spentToday: number; balance: number };
@@ -21,7 +21,7 @@ export function ParentShell({ session, children, home = '/veli', extra }: { sess
       </nav>
     </header>
     <main className="page narrow">{children}</main>
-    <footer className="foot">Demo · ödemeler simüle edilir, gerçek tahsilat yapılmaz</footer>
+    <footer className="foot">Demo · kantinde nakit ödenir; bakiye yalnızca burslu öğrencilerde vardır</footer>
   </>;
 }
 
@@ -29,7 +29,6 @@ interface Mine { children: Child[]; pending: { name: string; school: string }[];
 
 export function ParentHome({ session }: { session: Session }) {
   const kids = useLoad(() => get<Mine>('/parent/children'), []);
-  const [topup, setTopup] = useState<Child | null>(null);
   const [bell, setBell] = useState(false);
   const unread = kids.data?.unread ?? 0;
   const bellBtn = <button className="icon-btn bell" aria-label={`Bildirimler${unread ? `, ${unread} okunmamış` : ''}`} title="Bildirimler" onClick={() => setBell(true)}><Bell size={18} />{unread > 0 && <span className="dot">{unread > 99 ? '99+' : unread}</span>}</button>;
@@ -48,10 +47,7 @@ export function ParentHome({ session }: { session: Session }) {
               <div className="muted small">{k.schoolName} · {k.className} · No {k.number}</div>
               <div className="row" style={{ marginTop: 6 }}><AllergyChips allergies={k.allergies} none="Alerji bildirilmedi" /></div>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <div className="small muted">Bakiye</div>
-              <div className="money">{tl(k.balance)}</div>
-            </div>
+            <MoneyBox child={k} />
           </div>
           {!k.formCompleted && <div className="warn-box" style={{ marginTop: 14 }}><CircleExclamationPoint size={18} style={{ verticalAlign: -3 }} /> <b>Dönem başı formu doldurulmadı.</b> Alerji ve kısıt bilgisi girilmeden kantinci uyarı alamaz. <Link to={`/veli/cocuk/${k.id}/form`}>Formu doldur</Link></div>}
           <div className="card flat" style={{ marginTop: 14, padding: 14, background: 'var(--bg)' }}>
@@ -63,13 +59,11 @@ export function ParentHome({ session }: { session: Session }) {
               </li>))}</ul>}
           </div>
           <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn primary" onClick={() => setTopup(k)}><Wallet size={18} /> Harçlık yükle</button>
-            <Link className="btn ghost" to={`/veli/cocuk/${k.id}`}>Geçmiş ve ayrıntı</Link>
+            <Link className="btn primary" to={`/veli/cocuk/${k.id}`}>Geçmiş ve ayrıntı</Link>
             <Link className="btn ghost" to={`/veli/cocuk/${k.id}/form`}><ClipboardList size={18} /> Form</Link>
           </div>
         </article>)}
       </div>}
-    {topup && <TopupModal child={topup} onClose={() => setTopup(null)} onDone={() => { setTopup(null); kids.refresh(); }} />}
     {bell && <Notifications onClose={() => { setBell(false); kids.refresh(); }} />}
   </ParentShell>;
 }
@@ -88,29 +82,22 @@ function Notifications({ onClose }: { onClose: () => void }) {
   </Modal>;
 }
 
-export function TopupModal({ child, onClose, onDone }: { child: { id: string; firstName: string }; onClose: () => void; onDone: () => void }) {
-  const [amount, setAmount] = useState(10000);
-  const [custom, setCustom] = useState('');
-  const act = useAction();
-  const value = custom ? Math.round(Number(custom.replace(',', '.')) * 100) : amount;
-  const pay = () => act.run('topup:' + child.id + value, key => send(`/parent/children/${child.id}/topup`, { amount: value }, { key })).then(r => { if (r) { toast(`${tl(value)} yüklendi`); onDone(); } });
-  return <Modal title={`${child.firstName} için harçlık`} onClose={onClose}>
-    <div className="amounts">{[5000, 10000, 20000, 50000].map(a => <button key={a} aria-pressed={!custom && amount === a} onClick={() => { setAmount(a); setCustom(''); }}>{tl(a)}</button>)}</div>
-    <label className="field">Başka tutar (₺)<input inputMode="decimal" value={custom} onChange={e => setCustom(e.target.value.replace(/[^\d,.]/g, ''))} placeholder="ör. 75" /></label>
-    <div className="notice small"><b>Demo ödeme.</b> Gerçek kart bilgisi istenmez, tahsilat yapılmaz. Gerçek kullanımda lisanslı bir ödeme kuruluşu üzerinden alınır.</div>
-    <ErrorBox error={act.error} />
-    <div className="row" style={{ justifyContent: 'flex-end' }}>
-      <button className="btn ghost" onClick={onClose}>Vazgeç</button>
-      <button className="btn primary" disabled={act.busy || !(value >= 1000)} onClick={pay}>{act.busy ? 'İşleniyor…' : `${Number.isFinite(value) ? tl(value) : ''} yükle`}</button>
-    </div>
-  </Modal>;
+/**
+ * Veli para yükleyemez. Burslu öğrencinin burs bakiyesi görünür; diğer öğrenciler kantinde nakit öder.
+ * Burs, okul yönetiminin kararıyla ya da okulun onayladığı bir destek programıyla verilir.
+ */
+function MoneyBox({ child }: { child: { scholarship: boolean; balance?: number } }) {
+  return <div style={{ textAlign: 'right' }}>
+    {child.scholarship
+      ? <><div className="small muted"><HandHeart size={13} style={{ verticalAlign: -2 }} /> Burs bakiyesi</div><div className="money">{tl(child.balance ?? 0)}</div></>
+      : <><div className="small muted">Ödeme</div><div className="money" style={{ fontSize: '1.15rem' }}><Banknote size={18} style={{ verticalAlign: -3 }} /> Nakit</div></>}
+  </div>;
 }
 
 interface Detail { student: Student & { balance: number }; ledger: LedgerEntry[]; sales: Sale[]; consents: { kind: string; granted: number; at: string }[]; guardians: { name: string; relation: string }[] }
 
 export function ChildPage({ session, id }: { session: Session; id: string }) {
   const d = useLoad(() => get<Detail>(`/parent/children/${id}`), [id]);
-  const [topup, setTopup] = useState(false);
   const [tab, setTab] = useState<'alis' | 'hareket'>('alis');
   const s = d.data?.student;
   return <ParentShell session={session}>
@@ -121,7 +108,7 @@ export function ChildPage({ session, id }: { session: Session; id: string }) {
         <div className="kid">
           <Avatar seed={s.avatarSeed} photo={s.photo} size={84} />
           <div><h1 style={{ margin: 0 }}>{s.firstName} {s.lastName}</h1><div className="muted">{s.schoolName} · {s.className} · No {s.number}</div></div>
-          <div style={{ textAlign: 'right' }}><div className="small muted">Bakiye</div><div className="money">{tl(s.balance)}</div><button className="btn primary sm" style={{ marginTop: 6 }} onClick={() => setTopup(true)}>Yükle</button></div>
+          <MoneyBox child={s} />
         </div>
       </div>
       <div className="grid2">
@@ -130,30 +117,29 @@ export function ChildPage({ session, id }: { session: Session; id: string }) {
           <AllergyChips allergies={s.allergies} none="Alerji bildirilmedi" />
           {s.diets.length > 0 && <p style={{ marginTop: 10 }}><b>Beslenme:</b> {s.diets.map(dietLabel).join(', ')}</p>}
           {s.notes && <p className="small"><b>Not:</b> {s.notes}</p>}
-          <p className="small"><b>Günlük limit:</b> {s.dailyLimit === null ? 'yok' : tl(s.dailyLimit)} · <b>Kapalı kategoriler:</b> {s.blockedCategories.join(', ') || 'yok'}</p>
+          <p className="small">{s.scholarship && <><b>Burs günlük limiti:</b> {s.dailyLimit === null ? 'yok' : tl(s.dailyLimit)} · </>}<b>Kapalı kategoriler:</b> {s.blockedCategories.join(', ') || 'yok'}</p>
           <p className="small muted">Acil durumda: {s.emergencyName || '—'} {s.emergencyPhone && `· ${s.emergencyPhone}`}</p>
         </div>
         <div className="card">
           <h2>Öğrenci cihazı</h2>
-          <p className="small muted">{s.firstName}, okul kodu + numara + PIN ile bakiyesini yalnızca kendi telefonundan görür. Kasa ekranında bakiye görünmez.</p>
+          <p className="small muted">{s.firstName}, okul kodu + numara + PIN ile kendi alışverişlerini{s.scholarship ? ' ve burs bakiyesini' : ''} yalnızca kendi telefonundan görür.{s.scholarship ? ' Kasa ekranında bakiye tutarı görünmez.' : ''}</p>
           <span className={`badge ${s.pinSet ? 'ok' : 'warn'}`}>{s.pinSet ? 'PIN belirlendi' : 'PIN belirlenmedi'}</span>
           <p className="small muted" style={{ marginTop: 10 }}>Bağlı veliler: {d.data!.guardians.map(g => `${g.name} (${g.relation})`).join(', ')}</p>
         </div>
       </div>
       <div className="card">
-        <div className="tabs"><button className={`chip ${tab === 'alis' ? 'on' : ''}`} onClick={() => setTab('alis')}>Alışverişler</button><button className={`chip ${tab === 'hareket' ? 'on' : ''}`} onClick={() => setTab('hareket')}>Hesap hareketleri</button></div>
+        <div className="tabs"><button className={`chip ${tab === 'alis' ? 'on' : ''}`} onClick={() => setTab('alis')}>Alışverişler</button>{(s.scholarship || d.data!.ledger.length > 0) && <button className={`chip ${tab === 'hareket' ? 'on' : ''}`} onClick={() => setTab('hareket')}>Burs hareketleri</button>}</div>
         {tab === 'alis' ? (!d.data!.sales.length ? <Empty>Henüz alışveriş yok.</Empty> :
           <ul className="today-list">{d.data!.sales.map(x => <li key={x.id}>
             <span><b>{x.lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`).join(', ')}</b><br /><span className="small muted">{dateTime(x.at)} · {x.cashierName}</span>
-              {x.method === 'nakit' && <span className="badge warn" style={{ marginLeft: 6 }}><Banknote size={12} /> Nakit · bakiyeden düşülmedi</span>}
+              {x.method === 'nakit' ? <span className="badge warn" style={{ marginLeft: 6 }}><Banknote size={12} /> Nakit</span> : <span className="badge" style={{ marginLeft: 6 }}><HandHeart size={12} /> Burs bakiyesi</span>}
               {x.status === 'iade' && <span className="badge muted" style={{ marginLeft: 6 }}>İade edildi</span>}</span>
             <span className="tnum"><b>{tl(x.total)}</b></span></li>)}</ul>)
-        : <ul className="today-list">{d.data!.ledger.map(l => <li key={l.id}>
+        : !d.data!.ledger.length ? <Empty>Henüz burs hareketi yok.</Empty> : <ul className="today-list">{d.data!.ledger.map(l => <li key={l.id}>
             <span><b>{l.kind === 'burs' && <HandHeart size={14} style={{ verticalAlign: -2, marginRight: 4 }} />}{LEDGER_LABELS[l.kind]}</b><br /><span className="small muted">{dateTime(l.at)} · {l.actorName}{l.note && ` · ${l.note}`}</span></span>
             <span className="tnum" style={{ color: l.amount > 0 ? 'var(--ok)' : undefined }}><b>{l.amount > 0 ? '+' : ''}{tl(l.amount)}</b></span></li>)}</ul>}
       </div>
     </>}
-    {topup && s && <TopupModal child={s} onClose={() => setTopup(false)} onDone={() => { setTopup(false); d.refresh(); }} />}
   </ParentShell>;
 }
 
